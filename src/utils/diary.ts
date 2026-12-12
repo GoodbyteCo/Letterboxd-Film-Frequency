@@ -31,20 +31,30 @@ export async function readExport(file: File) {
 		if (file.size > maxArchiveSize) throw new ImportError('This ZIP is over 100 MB. Unzip it and choose diary.csv instead.')
 		const { unzipSync } = await import('fflate')
 		const bytes = new Uint8Array(await file.arrayBuffer())
-		let found = false
 		try {
+			// Inspect paths first so ZIP ordering never decides which diary to unpack.
+			const root: string[] = []
+			const wrapped: string[] = []
+			unzipSync(bytes, {
+				filter({ name }) {
+					if (/^diary\.csv$/i.test(name)) root.push(name)
+					else if (/^[^/\\]+\/diary\.csv$/i.test(name)
+						&& !/^(?:deleted|orphaned|lists|__MACOSX|\.{1,2})\//i.test(name)) wrapped.push(name)
+					return false
+				}
+			})
+			const candidates = root.length ? root : wrapped
+			if (!candidates.length) throw new ImportError('No diary.csv found. Choose the original Letterboxd ZIP or diary.csv.')
+			if (candidates.length > 1) throw new ImportError('This ZIP has several diaries. Choose a single diary.csv instead.')
+			const [diary] = candidates
 			const files = unzipSync(bytes, {
 				filter({ name, originalSize, size }) {
-					// Skip reviews, profile data and custom lists, including lists/diary.csv.
-					if (!/^(?:[^/\\]+\/)?diary\.csv$/i.test(name) || /^(?:lists|__MACOSX|\.{1,2})\//i.test(name)) return false
-					if (found) throw new ImportError('This ZIP has several diaries. Choose a single diary.csv instead.')
+					if (name !== diary) return false
 					if (originalSize > maxDiarySize || size > maxDiarySize) throw new ImportError('The diary exceeds the 16 MB limit.')
-					found = true
 					return true
 				}
 			})
-			if (!found) throw new ImportError('No diary.csv found. Choose the original Letterboxd ZIP or diary.csv.')
-			csv = new TextDecoder().decode(Object.values(files)[0])
+			csv = new TextDecoder().decode(files[diary])
 		} catch (error) {
 			if (error instanceof ImportError) throw error
 			throw new ImportError('Couldn’t open this ZIP. Download it again or choose diary.csv.')
