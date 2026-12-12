@@ -1,8 +1,8 @@
 <template>
 	<footer>
 		<p>
-			<a href="./">Film Frequency</a> is a <a href="http://goodbyte.ca">Goodbyte</a> project. Read
-			<a href="https://github.com/GoodbyteCo/Letterboxd-Contribution-Graph">more about it on Github</a>.
+			<a href="./">Film Frequency</a> is a <a href="https://goodbyte.ca">Goodbyte</a> project. Read
+			<a href="https://github.com/GoodbyteCo/Letterboxd-Film-Frequency">more about it on GitHub</a>.
 		</p>
 	</footer>
 </template>
@@ -31,5 +31,9 @@
 		background-position: left bottom;
 		background-repeat: no-repeat;
 		text-shadow: 1px 1px var(--dark), -1px 1px var(--dark);
+	}
+	@media (max-width: 799px), (max-width: 960px) and (max-height: 540px) {
+		footer { padding: 22px var(--space); opacity: 1; font-size: 0.85rem; line-height: 1.65; }
+		a { color: #c4d5e5; background-image: linear-gradient(currentColor, currentColor); }
 	}
 </style>
