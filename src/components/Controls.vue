@@ -77,21 +77,29 @@
 
 	fieldset
 	{
-		display: flex;
-		flex-wrap: nowrap;
-		align-items: center;
-		gap: 10px;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto auto;
+		align-items: end;
+		gap: 18px 10px;
+		min-width: 0;
 
 		border: none;
 		padding: 0;
 		margin: 0;
 	}
 
-	.username
-	{
-		flex-grow: 1;
-		min-width: 0;
+	.brand { grid-column: 1 / -1; }
+	h1 {
+		margin: 0;
+		display: flex;
+		align-items: center;
+		gap: 11px;
+		color: #f1f5fa;
+		font-size: 1.625rem;
+		font-weight: 650;
+		letter-spacing: -0.035em;
 	}
+	h1 svg { flex: none; width: 28px; height: 28px; }
 
 	label
 	{
@@ -174,29 +182,17 @@
 		user-select: none;
 	}
 
-	.brand, .search-toggle { display: none; }
+	.brand p, .search-toggle { display: none; }
 	@media (max-width: 799px), (max-width: 960px) and (max-height: 540px) {
-		fieldset {
-			min-width: 0;
-			display: grid;
-			grid-template-columns: minmax(0, 1fr) auto auto;
-			align-items: end;
-			gap: 14px 8px;
-		}
-		.brand { display: block; grid-area: 1 / 1; align-self: center; }
+		fieldset { gap: 14px 8px; }
+		.brand { grid-area: 1 / 1; align-self: center; }
 		.brand.intro { grid-column: 1 / -1; }
-		.brand p { font-size: 0.95rem; margin: 8px 0 6px; }
+		.brand p { display: block; font-size: 0.95rem; margin: 8px 0 6px; }
 		h1 {
-			margin: 0;
-			display: flex;
-			align-items: center;
 			gap: 9px;
-			color: #f1f5fa;
 			font-size: clamp(1rem, 5.3vw, 1.35rem);
-			font-weight: 650;
-			letter-spacing: -0.035em;
 		}
-		h1 svg { flex: none; }
+		h1 svg { width: 23px; height: 23px; }
 		.search-toggle {
 			grid-column: 2;
 			grid-row: 1;
