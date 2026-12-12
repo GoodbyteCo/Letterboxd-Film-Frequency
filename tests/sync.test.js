@@ -38,11 +38,15 @@ test('feed rollover without overlap, reordering or removal requires a new export
 		[baseline[0], baseline[2]],
 		[baseline[1], baseline[2], baseline[0]],
 		[baseline[0], baseline[1]]
-	]) assert.throws(() => syncDiary(counts, next, baseline), /fresh ZIP/)
+	]) {
+		assert.throws(() => syncDiary(counts, next, baseline), /fresh ZIP/)
+	}
 })
 
 test('suggests usernames only for timestamped Letterboxd archive filenames', () => {
 	assert.equal(exportUsername('letterboxd-jo_ann-2-2026-11-02-18-30-utc.zip'), 'jo_ann-2')
 	assert.equal(exportUsername('letterboxd-holopollock-2026-12-06.zip'), 'holopollock')
-	for (const name of ['diary.csv', 'holiday.zip', 'letterboxd-user-export.zip']) assert.equal(exportUsername(name), '')
+	for (const name of ['diary.csv', 'holiday.zip', 'letterboxd-user-export.zip']) {
+		assert.equal(exportUsername(name), '')
+	}
 })

@@ -14,20 +14,31 @@ function changeCount(data: Counts, date: string, change: 1 | -1) {
 	const days = data[year] ??= {}
 	const key = Number(month) + '/' + Number(day)
 	const count = (days[key] ?? 0) + change
-	if (count < 0) throw new SyncError('Check the username and import a fresh ZIP. The feed and diary don’t match.')
-	if (count) days[key] = count
-	else delete days[key]
-	if (!Object.keys(days).length) delete data[year]
+	if (count < 0) {
+		throw new SyncError('Check the username and import a fresh ZIP. The feed and diary don’t match.')
+	}
+	if (count) {
+		days[key] = count
+	} else {
+		delete days[key]
+	}
+	if (!Object.keys(days).length) {
+		delete data[year]
+	}
 }
 
 // Feed order is publication order. Watched Date can go backwards even on a new entry.
 export function syncDiary(data: Counts, entries: Viewing[], previous?: Viewing[]): Counts {
-	if (!entries.length) throw new SyncError('No recent watches found. Check the username or try again later.')
+	if (!entries.length) {
+		throw new SyncError('No recent watches found. Check the username or try again later.')
+	}
 	if (!previous) {
 		// A fresh export already includes the recent feed. Check the overlap without
 		// adding anything or silently combining a different user's diary with it.
 		const available = structuredClone(data)
-		for (const entry of entries) changeCount(available, entry.date, -1)
+		for (const entry of entries) {
+			changeCount(available, entry.date, -1)
+		}
 		return data
 	}
 
@@ -43,11 +54,15 @@ export function syncDiary(data: Counts, entries: Viewing[], previous?: Viewing[]
 
 	const updated = structuredClone(data)
 	for (const [i, entry] of overlap.entries()) {
-		if (entry.date === previous[i].date) continue
+		if (entry.date === previous[i].date) {
+			continue
+		}
 		changeCount(updated, previous[i].date, -1)
 		changeCount(updated, entry.date, 1)
 	}
-	for (const entry of entries.slice(0, start)) changeCount(updated, entry.date, 1)
+	for (const entry of entries.slice(0, start)) {
+		changeCount(updated, entry.date, 1)
+	}
 	return updated
 }
 

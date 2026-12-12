@@ -22,7 +22,9 @@ test('ZIP and CSV imports use the same diary counts and ignore other files', asy
 		new File([diary], 'diary.csv'),
 		archive({ 'diary.csv': diary, 'watched.csv': diary, 'lists/diary.csv': diary, 'reviews.csv': diary }),
 		archive({ 'letterboxd-export/DIARY.CSV': diary, '__MACOSX/diary.csv': diary })
-	]) assert.deepEqual(await readExport(file), expected)
+	]) {
+		assert.deepEqual(await readExport(file), expected)
+	}
 })
 
 test('uses the main Letterboxd diary and ignores deleted and orphaned entries', async () => {
@@ -34,7 +36,9 @@ test('uses the main Letterboxd diary and ignores deleted and orphaned entries', 
 		archive({ 'diary.csv': diary, ...extras }),
 		archive({ ...extras, 'backup/diary.csv': diary, 'diary.csv': diary }),
 		archive({ ...extras, 'letterboxd-export/diary.csv': diary })
-	]) assert.deepEqual(await readExport(file), { 2024: { '2/29': 2 } })
+	]) {
+		assert.deepEqual(await readExport(file), { 2024: { '2/29': 2 } })
+	}
 
 	for (const name of ['deleted/diary.csv', 'ORPHANED/diary.csv']) {
 		await assert.rejects(readExport(archive({ [name]: diary })), /No diary.csv/)

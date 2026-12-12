@@ -154,5 +154,7 @@ test('sync rejects inconsistent requests, wrong profiles, ambiguous IDs and inva
 	assert.equal((await request('sam&feed=1', '2026')).statusCode, 400)
 	assert.equal((await request('sam&feed=2')).statusCode, 400)
 	assert.equal(fetch.mock.callCount(), 0)
-	while (pages.length) assert.equal((await request('sam&feed=1')).statusCode, 502)
+	while (pages.length) {
+		assert.equal((await request('sam&feed=1')).statusCode, 502)
+	}
 })

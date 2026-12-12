@@ -61,7 +61,9 @@
 	const input = ref<HTMLInputElement>()
 	function toggleSearch() {
 		searchOpen.value = !searchOpen.value
-		if (searchOpen.value) nextTick(() => input.value?.focus())
+		if (searchOpen.value) {
+			nextTick(() => input.value?.focus())
+		}
 	}
 	const currentYear = new Date().getFullYear()
 	const user = useUserStore()

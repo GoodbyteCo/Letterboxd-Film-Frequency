@@ -68,7 +68,9 @@
 	const suggestion = ref('')
 	const localDiary = ref(false)
 	const imported = computed(() => {
-		if (!localDiary.value) return ''
+		if (!localDiary.value) {
+			return ''
+		}
 		const count = Object.values(films.value).reduce((total, days) =>
 			total + Object.values(days).reduce((sum, n) => sum + n, 0), 0)
 		return count.toLocaleString() + (count === 1 ? ' watch' : ' watches') + (viewingSaved.value ? ' saved' : ' imported')
@@ -90,7 +92,9 @@
 		year.value = selected
 		statusMessage.value = ''
 		partial.value = partialYears.has(selected)
-		if (films.value[selected] || !diaryYears.has(selected)) return
+		if (films.value[selected] || !diaryYears.has(selected)) {
+			return
+		}
 
 		// A partial diary still lists the years that can be requested individually.
 		activeLookup = new AbortController()
@@ -101,14 +105,22 @@
 			const query = new URLSearchParams({ user: user.username, year: String(selected) })
 			const response = await fetch('/api?' + query, { signal })
 			const result = await response.json()
-			if (signal.aborted) return
-			if (!response.ok || !result.data?.[selected]) throw new Error()
-			if (result.partial) partialYears.add(selected)
+			if (signal.aborted) {
+				return
+			}
+			if (!response.ok || !result.data?.[selected]) {
+				throw new Error()
+			}
+			if (result.partial) {
+				partialYears.add(selected)
+			}
 			partial.value = !!result.partial
 			films.value[selected] = result.data[selected]
 			statusMessage.value = ''
 		} catch {
-			if (signal.aborted) return
+			if (signal.aborted) {
+				return
+			}
 			statusMessage.value = 'Letterboxd didn’t return this year. Import your Letterboxd ZIP to see it.'
 			statusType.value = 'error'
 		}
@@ -151,18 +163,26 @@
 		let diary: typeof import('./utils/diary') | undefined
 		try {
 			diary = await import('./utils/diary')
-			if (pendingFile.value !== file) return
+			if (pendingFile.value !== file) {
+				return
+			}
 			const data = await diary.readExport(file)
-			if (pendingFile.value !== file) return
+			if (pendingFile.value !== file) {
+				return
+			}
 			suggestion.value = exportUsername(file.name) || user.username || saved.value?.username || ''
 			resetGraph('')
 			importNumber.value++
 			localDiary.value = true
 			showGraph(data)
 			// On phones the graph is above the picker, which may be far down the page.
-			if (window.matchMedia('(max-width: 799px), (max-width: 960px) and (max-height: 540px)').matches) window.scrollTo(0, 0)
+			if (window.matchMedia('(max-width: 799px), (max-width: 960px) and (max-height: 540px)').matches) {
+				window.scrollTo(0, 0)
+			}
 		} catch (error) {
-			if (pendingFile.value !== file) return
+			if (pendingFile.value !== file) {
+				return
+			}
 			pendingFile.value = undefined
 			importError.value = diary && error instanceof diary.ImportError
 				? error.message
@@ -185,18 +205,30 @@
 		try {
 			const res = await fetch('/api?user=' + encodeURIComponent(user.username), { signal })
 			const json = await res.json()
-			if (signal.aborted) return
-			if (!res.ok) throw new Error(json.error)
+			if (signal.aborted) {
+				return
+			}
+			if (!res.ok) {
+				throw new Error(json.error)
+			}
 			partial.value = !!json.partial
 			rss.value = json.source === 'rss'
 			if (json.partial) {
-				if (json.total > json.loaded) coverage.value = json.loaded + ' of ' + json.total
-				for (const key of Object.keys(json.data)) partialYears.add(Number(key))
-				for (const choice of json.years ?? []) diaryYears.add(choice)
+				if (json.total > json.loaded) {
+					coverage.value = json.loaded + ' of ' + json.total
+				}
+				for (const key of Object.keys(json.data)) {
+					partialYears.add(Number(key))
+				}
+				for (const choice of json.years ?? []) {
+					diaryYears.add(choice)
+				}
 			}
 			showGraph(json.data)
 		} catch (error) {
-			if (signal.aborted) return
+			if (signal.aborted) {
+				return
+			}
 			statusMessage.value = error instanceof Error ? error.message : 'Diary lookup failed'
 			statusType.value = 'error'
 		}
@@ -205,16 +237,22 @@
 	async function refreshDiary(username: string) {
 		const selected = year.value
 		const data = await checkFeed(username, films.value)
-		if (!data) return
+		if (!data) {
+			return
+		}
 		// Don't interrupt someone browsing an older year during a background check.
 		const keepYear = year.value !== selected || selected !== Math.max(...Object.keys(films.value).map(Number))
 		const current = year.value
 		showGraph(data)
-		if (keepYear && current >= lowestYear.value) year.value = current
+		if (keepYear && current >= lowestYear.value) {
+			year.value = current
+		}
 	}
 
 	function openSaved() {
-		if (!saved.value) return
+		if (!saved.value) {
+			return
+		}
 		resetGraph('')
 		importNumber.value++
 		localDiary.value = true
@@ -224,7 +262,9 @@
 	}
 
 	async function clearDiary() {
-		if (viewingSaved.value && !await forgetDiary()) return
+		if (viewingSaved.value && !await forgetDiary()) {
+			return
+		}
 		updateGraph('')
 	}
 
@@ -235,11 +275,15 @@
 	}
 
 	const initialUser = new URLSearchParams(window.location.search).get('u')
-	if (initialUser) updateGraph(initialUser)
+	if (initialUser) {
+		updateGraph(initialUser)
+	}
 	onMounted(async () => {
 		document.addEventListener('visibilitychange', onVisibilityChange)
 		await loadSaved()
-		if (!navigated && !pendingFile.value && saved.value) openSaved()
+		if (!navigated && !pendingFile.value && saved.value) {
+			openSaved()
+		}
 	})
 	onUnmounted(() => {
 		document.removeEventListener('visibilitychange', onVisibilityChange)
