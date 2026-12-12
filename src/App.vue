@@ -2,6 +2,8 @@
 	<controls
 		:key="importNumber"
 		:year="year"
+		:local="localDiary"
+		:has-diary="Object.keys(films).length > 0"
 		@update:year="selectYear"
 		@lookup="updateGraph"
 		:lowest-year="lowestYear"
@@ -74,7 +76,7 @@
 	const pendingFile = shallowRef<File>()
 	const importError = ref('')
 	const films = ref<Record<string, Record<string, number>>>({})
-	const prompt = 'Enter a username or drop your ZIP here.'
+	const prompt = 'Enter a username or choose your Letterboxd ZIP.'
 	const statusMessage = ref(prompt)
 	const statusType = ref('') // 'error', 'info', or empty
 
@@ -157,6 +159,8 @@
 			importNumber.value++
 			localDiary.value = true
 			showGraph(data)
+			// On phones the graph is above the picker, which may be far down the page.
+			if (window.matchMedia('(max-width: 799px), (max-width: 960px) and (max-height: 540px)').matches) window.scrollTo(0, 0)
 		} catch (error) {
 			if (pendingFile.value !== file) return
 			pendingFile.value = undefined
@@ -323,8 +327,19 @@
 		padding-top: calc(2 * var(--space));
 	}
 
-	@media (max-width: 600px) {
-		:root { --space: 18px; }
-		#app { padding-top: var(--space); }
+	@media (max-width: 799px), (max-width: 960px) and (max-height: 540px) {
+		:root { --space: clamp(16px, 5vw, 28px); color-scheme: dark; }
+		#app {
+			reading-flow: flex-visual;
+			min-height: 100svh;
+			padding-top: calc(var(--space) + env(safe-area-inset-top));
+			padding-bottom: env(safe-area-inset-bottom);
+			overflow-wrap: anywhere;
+		}
+		#app > .import { order: 1; }
+		#app > footer { order: 2; }
+		.notice { margin-bottom: 12px; line-height: 1.4; }
+		.restore { min-height: 44px; text-align: left; margin-bottom: 8px; }
+		html:has(dialog[open]) { overflow: hidden; }
 	}
 </style>

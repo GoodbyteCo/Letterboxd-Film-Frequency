@@ -1,10 +1,11 @@
 <template>
-	<section class="import" :class="{ dragging }" aria-label="Import your Letterboxd diary">
+	<section class="import" :class="{ dragging, loaded: imported }" aria-label="Import your Letterboxd diary">
 		<div class="heading">
 			<strong v-if="imported" role="status">{{ imported }}</strong>
 			<strong v-else>Import your full diary</strong>
 			<span>Your file stays in this browser.</span>
 		</div>
+		<p v-if="!imported" class="phone intro">Download your export from Letterboxd, then select it here without unzipping.</p>
 		<div class="actions">
 			<div v-if="!imported" class="step">
 				<span class="number">1</span>
@@ -15,7 +16,7 @@
 							<path d="M2 10L10 2M2 2H10V10" fill="none" stroke="currentColor" stroke-width="1.5"/>
 						</svg>
 					</a>
-					<small>Sign in if asked. No download? Try
+					<small class="desktop">Sign in if asked. No download? Try
 						<a href="https://letterboxd.com/settings/data/" target="_blank" rel="noopener noreferrer">Data settings</a>.
 					</small>
 				</div>
@@ -26,14 +27,28 @@
 				<span>
 					<strong v-if="busy" role="status">Reading diary…</strong>
 					<strong v-else-if="dragging">Drop your file here</strong>
-					<strong v-else-if="imported">Choose another ZIP or diary.csv</strong>
-					<strong v-else>Drop your ZIP here or <u>choose a file</u></strong>
-					<small v-if="!imported">No need to unzip. You can also use diary.csv.</small>
+					<strong v-else-if="imported"><span class="desktop">Choose another ZIP or diary.csv</span><span class="phone">Choose another file</span></strong>
+					<strong v-else>
+						<span class="desktop">Drop your ZIP here or <u>choose a file</u></span>
+						<span class="phone">Choose downloaded ZIP</span>
+					</strong>
+					<small v-if="!imported" class="desktop">No need to unzip. You can also use diary.csv.</small>
 				</span>
 			</label>
 			<button v-if="imported" type="button" @click="emit('clear')">{{ saved ? 'Forget saved diary' : 'Clear diary' }}</button>
 		</div>
 		<p v-if="error" role="alert">{{ error }}</p>
+		<div v-if="!imported" class="phone guidance">
+			<p>{{ fileHint }} You can also choose diary.csv.</p>
+			<a href="https://letterboxd.com/settings/data/" target="_blank" rel="noopener noreferrer">No download? Open Data settings</a>
+			<small>
+				<svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+					<rect x="3.5" y="7.5" width="11" height="8.5" rx="2"/>
+					<path d="M6 7.5V5a3 3 0 0 1 6 0v2.5M9 10.5v2.5"/>
+				</svg>
+				Your file stays in this browser.
+			</small>
+		</div>
 		<slot/>
 	</section>
 </template>
@@ -47,6 +62,11 @@
 		(event: 'clear'): void
 	}>()
 	const dragging = ref(false)
+	const fileHint = /iPhone|iPad|iPod/.test(navigator.userAgent)
+		? 'In Files, tap Browse, then Downloads.'
+		: /Android/.test(navigator.userAgent)
+			? 'Select the ZIP from Downloads.'
+			: 'Look for the ZIP in Downloads.'
 
 	function choose(event: Event) {
 		const input = event.target as HTMLInputElement
@@ -146,10 +166,52 @@
 		padding: 12px 0;
 	}
 
-	p { color: #ffa59c; margin-bottom: 0; }
+	[role=alert] { color: #ffa59c; margin-bottom: 0; }
+	.phone { display: none; }
 
-	@media (max-width: 760px) {
-		.actions { flex-direction: column; align-items: stretch; gap: 8px; }
-		.step { padding: 12px; }
+	@media (max-width: 799px), (max-width: 960px) and (max-height: 540px) {
+		.import { padding-top: 20px; border-top: 1px solid #34414c; }
+		.phone { display: block; }
+		.desktop, .heading span { display: none; }
+		.heading { margin-bottom: 6px; }
+		.heading strong { font-size: 1.06rem; }
+		.intro { margin: 0 0 16px; line-height: 1.5; }
+		.actions { flex-direction: column; align-items: stretch; gap: 10px; }
+		.step {
+			flex: auto;
+			box-sizing: border-box;
+			min-height: 56px;
+			padding: 12px 14px;
+			border-radius: 11px;
+			border: 1px solid #41505f;
+			gap: 12px;
+			position: relative;
+		}
+		.step:focus-within { outline: 2px solid var(--accent-5); outline-offset: 2px; }
+		.number { color: #c7d6e6; font-size: 0.85rem; font-weight: 600; }
+		.export { color: #eef4fa; }
+		.export::after { content: ""; position: absolute; inset: 0; }
+		.export svg { margin-left: 3px; }
+		.drop {
+			background: #163327;
+			border-color: #308952;
+		}
+		.drop .number { background-color: var(--accent-5); color: var(--dark); }
+		.guidance { margin-top: 12px; font-size: 0.875rem; }
+		.guidance p { margin: 0; }
+		.guidance a { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: 3px; }
+		.guidance small { display: flex; align-items: center; margin-top: 10px; gap: 6px; }
+		.loaded { display: flex; flex-direction: column; reading-flow: flex-visual; }
+		.loaded .actions { order: 1; margin-top: 12px; flex-direction: row; gap: 16px; align-items: center; }
+		.loaded .step, button {
+			text-align: center;
+			justify-content: center;
+			min-height: 44px;
+			font-size: 0.875rem;
+			padding: 6px;
+			flex: 1;
+		}
+		.loaded .drop { background: #1e252e; border-color: #41505f; }
+		.loaded .drop strong { color: #d2deea; font-weight: 500; }
 	}
 </style>

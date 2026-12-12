@@ -6,12 +6,17 @@ Enter a username, @handle, or Letterboxd profile or diary link. The graph opens
 on the newest available year. Only dated watches in public diaries can be
 fetched by username.
 
+On phones, the year fits into a grid of 12 months. Tap a month to see the
+individual days, or tap a square to go straight to that date. The year picker
+stays beside the title. Use the search icon to look up another profile after
+importing your own diary.
+
 ![Screenshot of the Film Frequency website](screenshot.png)
 
 ### Import your full diary
 
 1. Choose [Export from Letterboxd](https://letterboxd.com/data/export/) and sign in to Letterboxd if prompted. If the download doesn't start, use [Data settings](https://letterboxd.com/settings/data/).
-2. Drop the downloaded ZIP anywhere on Film Frequency or choose it from your device. The graph opens automatically. No username or unzipping is required.
+2. Drop the downloaded ZIP anywhere on Film Frequency or choose it from your device. On a phone, tap **Choose downloaded ZIP** and select it in Downloads. The graph opens automatically. No username or unzipping is required.
 
 Film Frequency reads only `diary.csv` from the export and counts each **Watched Date**,
 including rewatches. You can also choose `diary.csv` directly. The file stays in
