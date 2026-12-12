@@ -1,11 +1,13 @@
 <template>
 	<controls
-		v-model:year="year"
+		:year="year"
+		@update:year="selectYear"
 		@lookup="updateGraph"
 		:lowest-year="lowestYear"
 	/>
 	<div class="notice">
-		<span v-if="partial">Letterboxd only shared recent watches via RSS. </span>
+		<span v-if="rss">Only recent watches from Letterboxd’s RSS feed are available. </span>
+		<span v-else-if="partial">Only part of this diary was available. </span>
 		<span v-if="imported">Showing your local diary. </span>
 		<label>
 			<input type="file" accept=".csv,text/csv" @change="importFile">
@@ -15,7 +17,7 @@
 		for full history. Your file stays in this browser.
 	</div>
 	<status :message="statusMessage" :type="statusType"/>
-	<graph :year="year" :films="films" :partial="partial"/>
+	<graph :year="year" :films="statusMessage ? {} : films" :partial="partial"/>
 	<goodbyte-footer/>
 </template>
 
@@ -32,12 +34,45 @@
 	const year = ref(new Date().getFullYear())
 	const lowestYear = ref(2011) // default to Letterboxd create date
 	const partial = ref(false)
+	const rss = ref(false)
+	const diaryYears = new Set<number>()
+	const partialYears = new Set<number>()
 	const imported = ref(false)
 	const films = ref<Record<string, Record<string, number>>>({})
 	const statusMessage = ref('Enter your Letterboxd username to get data.')
 	const statusType = ref('') // 'error', 'info', or empty
 
 	let activeLookup: AbortController | undefined
+	async function selectYear(selected: number) {
+		if (!Object.keys(films.value).length) return
+		activeLookup?.abort()
+		year.value = selected
+		statusMessage.value = ''
+		partial.value = partialYears.has(selected)
+		if (films.value[selected] || !diaryYears.has(selected)) return
+
+		// A partial diary still lists the years that can be requested individually.
+		activeLookup = new AbortController()
+		const { signal } = activeLookup
+		statusMessage.value = 'Loading ' + selected + '…'
+		statusType.value = 'info'
+		try {
+			const query = new URLSearchParams({ user: user.username, year: String(selected) })
+			const response = await fetch('/api?' + query, { signal })
+			const result = await response.json()
+			if (signal.aborted) return
+			if (!response.ok || !result.data?.[selected]) throw new Error()
+			if (result.partial) partialYears.add(selected)
+			partial.value = !!result.partial
+			films.value[selected] = result.data[selected]
+			statusMessage.value = ''
+		} catch {
+			if (signal.aborted) return
+			statusMessage.value = 'Letterboxd didn’t return this year. Import diary.csv to see it.'
+			statusType.value = 'error'
+		}
+	}
+
 	function importFile(event: Event) {
 		const input = event.target as HTMLInputElement
 		const file = input.files?.[0]
@@ -50,6 +85,9 @@
 		user.username = username.trim()
 		films.value = {}
 		partial.value = false
+		rss.value = false
+		diaryYears.clear()
+		partialYears.clear()
 		imported.value = false
 		lowestYear.value = 2011
 		year.value = new Date().getFullYear()
@@ -79,9 +117,14 @@
 				if (!res.ok) throw new Error(json.error)
 				films.value = json.data
 				partial.value = !!json.partial
+				rss.value = json.source === 'rss'
+				if (json.partial) {
+					for (const key of Object.keys(json.data)) partialYears.add(Number(key))
+					for (const choice of json.years ?? []) diaryYears.add(choice)
+				}
 			}
 			const years = Object.keys(films.value).map(Number)
-			lowestYear.value = Math.min(year.value, ...years)
+			lowestYear.value = Math.min(year.value, ...years, ...diaryYears)
 			year.value = Math.min(year.value, Math.max(...years))
 			statusMessage.value = ''
 			statusType.value = ''

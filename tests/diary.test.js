@@ -2,12 +2,12 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const handler = require('../api')
 
-async function request(user = 'sam') {
+async function request(user = 'sam', year) {
 	const res = {
 		setHeader() {},
 		end(body) { this.body = JSON.parse(body) }
 	}
-	await handler({ url: '/api?user=' + user }, res)
+	await handler({ url: '/api?user=' + user + (year ? '&year=' + year : '') }, res)
 	return res
 }
 
@@ -69,7 +69,7 @@ test('labels the RSS fallback and counts watches by watched date only', async t 
 	t.mock.method(global, 'fetch', async url => url.pathname === '/sam/rss/'
 		? new Response(feed)
 		: new Response('', { status: 403 }))
-	assert.deepEqual((await request()).body, { data: { 2024: { '12/31': 2 } }, partial: true })
+	assert.deepEqual((await request()).body, { data: { 2024: { '12/31': 2 } }, partial: true, source: 'rss' })
 })
 
 test('reads numbered diary pages without an Older link and skips non-film rows', async t => {
@@ -89,4 +89,25 @@ test('rejects repeated pages instead of reporting duplicate watches', async t =>
 	t.mock.method(global, 'fetch', async () =>
 		new Response('<table>' + entry + '</table><a rel="next" href="/sam/diary/page/2/">Older</a>'))
 	assert.equal((await request()).statusCode, 502)
+})
+
+test('keeps scraped viewings and year choices if a later page is unavailable', async t => {
+	const html = '<ul class="smenu-menu"><li><a href="/sam/diary/films/for/2023/">2023</a></li></ul>'
+		+ '<table>' + row('2026/01/02') + '</table><a rel="next" href="/sam/diary/films/page/2/">Older</a>'
+	const fetch = t.mock.method(global, 'fetch', async url =>
+		url.pathname === '/sam/diary/' ? new Response(html) : new Response('', { status: 403 }))
+	assert.deepEqual((await request()).body, { data: { 2026: { '1/2': 1 } }, partial: true, years: [2023] })
+	assert.equal(fetch.mock.callCount(), 2)
+})
+
+test('the year filter stays within the selected year across pages', async t => {
+	const pages = [
+		'<table>' + row('2023/12/31') + '</table><a rel="next" href="/sam/diary/films/for/2023/page/2/">Older</a>',
+		'<table>' + row('2023/02/01') + '</table>'
+	]
+	const fetch = t.mock.method(global, 'fetch', async () => new Response(pages.shift()))
+	assert.equal((await request('sam', '../')).statusCode, 400)
+	assert.deepEqual((await request('sam', '2023')).body, { data: { 2023: { '12/31': 1, '2/1': 1 } } })
+	assert.equal(fetch.mock.calls[0].arguments[0].pathname, '/sam/diary/films/for/2023/')
+	assert.equal(fetch.mock.callCount(), 2)
 })

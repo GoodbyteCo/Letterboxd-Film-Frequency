@@ -1,6 +1,6 @@
 <template>
 	<p class="summary" v-if="loaded">
-		<strong>{{ total }} {{ partial ? 'recent ' : '' }}{{ total === 1 ? 'film' : 'films' }} in {{ year }}</strong>
+		<strong>{{ total }} {{ total === 1 ? 'film' : 'films' }} in {{ year }}{{ partial ? ' (partial)' : '' }}</strong>
 		<span>Less <i v-for="n in 6" :key="n" :style="{background: 'var(--accent-' + (n-1) + ')'}"></i> More</span>
 	</p>
 	<div ref="calendar">
@@ -56,7 +56,7 @@
 	const user = useUserStore()
 
 	const calendar = ref<HTMLDivElement>()
-	watch(() => props.films, () => {
+	watch([() => props.films, () => props.year], () => {
 		const el = calendar.value
 		if (el) el.scrollLeft = props.partial ? el.scrollWidth : 0
 	}, { flush: 'post' })
@@ -79,7 +79,7 @@
 	const dayLabel = (day: number) => {
 		const count = filmsWatchedOn(props.year, day)
 		const date = getDate(props.year, day).toLocaleDateString()
-		if (props.partial && !count) return 'No feed entry for ' + date
+		if (props.partial && !count) return 'No data for ' + date
 		return count + (count === 1 ? ' film' : ' films') + ' watched on ' + date
 	}
 
