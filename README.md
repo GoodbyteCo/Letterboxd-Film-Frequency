@@ -9,15 +9,8 @@ the site to work, and that only _logged_ movies are counted towards the graph.
 
 ### Operational notes
 
-Film Frequency is written in Vue (frontend) and Go (backend), and hosted on Vercel.
+The Vue app and Vercel diary handler share a Node.js development server.
+Use Node.js 24 and run `npm ci`, then `npm run dev`.
+The handler at `/api?user=USERNAME` needs HTTPS access to letterboxd.com.
 
-**Clone the repo and install its dependencies:**
-
-```bash
-npm install
-```
-
-**Run locally:**
-```bash
-npm run serve
-```
+Run `npm test` for offline diary tests and `npm run build` for the production frontend.

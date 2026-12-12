@@ -1,5 +1,5 @@
 <template>
-	<form @submit.prevent>
+	<form @submit.prevent="emit('lookup', name)">
 		<fieldset>
 			<legend>Graph settings</legend>
 
@@ -9,75 +9,36 @@
 					id="username" 
 					name="u"
 					placeholder="ex: holopollock"
-					:value="user.username"
-					@change="user.username = ($event.target as HTMLInputElement).value"
-					v-on:blur="user.username = ($event.target as HTMLInputElement).value" 
-					v-on:keyup.enter="user.username = ($event.target as HTMLInputElement).value"
+					v-model.trim="name"
+					@input="!($event.target as HTMLInputElement).value && emit('lookup', '')"
 					required
 				>
 			</div>
 
 			<div>
 				<label for="year">Year</label>
-				<select id="year" @change="selectedYear = +($event.target as HTMLSelectElement).value">
-					<option v-for="year in range(currentYear, lowestYear)"
-						:key="year"
-						:value="year"
-						:selected="year == currentYear"
-					>
-						{{ year }}
+				<select id="year" :value="year" @change="emit('update:year', +($event.target as HTMLSelectElement).value)">
+					<option v-for="n in currentYear - lowestYear + 1" :key="n" :value="currentYear - n + 1">
+						{{ currentYear - n + 1 }}
 					</option>
 				</select>
 			</div>
+			<button type="submit">Show graph</button>
 		</fieldset>
 	</form>
 </template>
 
 <script setup lang="ts">
-	import { ref, watch } from 'vue'
-import { useUserStore } from '../store/user';
+	import { ref } from 'vue'
+	import { useUserStore } from '../store/user'
 
-	// Cant move to own file see: https://github.com/vuejs/vue-next/issues/4294
-	type ControlsProps = {
-		lowestYear?: number
-	}
-	const props = withDefaults(defineProps<ControlsProps>() ,{
-		lowestYear: 2011
-	})
-
-	// Cant move to own file see: https://github.com/vuejs/vue-next/issues/4294
-	type ControlEmit = {
-		(event: 'changeYear', value: number): void
-	}
-	const emit = defineEmits<ControlEmit>()
-	
-	// Data
-	const urlParams = new URLSearchParams(window.location.search)
+	defineProps<{ year: number, lowestYear: number }>()
+	const emit = defineEmits<{
+		(event: 'update:year', value: number): void
+		(event: 'lookup', value: string): void
+	}>()
 	const currentYear = new Date().getFullYear()
-	const user = useUserStore()
-	user.username = urlParams.get("u") ?? ''  
-	const selectedYear = ref(currentYear)
-
-	// On Run
-
-	// Watchers
-	watch(selectedYear, (year, prevYear) => {
-		if (year != prevYear) {
-			emit("changeYear", year)
-		}
-	})
-
-	// Helpers
-	const range = (start: number, end: number) => {
-		if (selectedYear.value < end) {
-			selectedYear.value = currentYear
-		}
-		const targetLength = (start - end) + 1
-		const arr = new Array<number | undefined>(targetLength)
-		const empty = Array.apply(undefined, arr)
-		const result = empty.map((_discard: unknown, n: number) => n + end)
-		return result.reverse()
-	}
+	const name = ref(useUserStore().username)
 </script>
 
 <style scoped>
@@ -115,7 +76,7 @@ import { useUserStore } from '../store/user';
 		user-select: none;
 	}
 
-	input, select
+	input, select, button
 	{
 		display: block;
 		width: 100%;
@@ -138,6 +99,15 @@ import { useUserStore } from '../store/user';
 			0 2px 4px rgba(0, 0, 0, 0.15);
 
 		transition: all 0.15s cubic-bezier(0,.5,0,1);
+	}
+
+	button[type="submit"] {
+		align-self: flex-end;
+		width: auto;
+		white-space: nowrap;
+		background: var(--accent-5);
+		color: var(--dark);
+		cursor: pointer;
 	}
 
 	input::placeholder
@@ -180,6 +150,9 @@ import { useUserStore } from '../store/user';
 		fieldset
 		{
 			flex-direction: column;
+		}
+		button[type="submit"] {
+			width: 100%;
 			margin-bottom: 60px;
 		}
 

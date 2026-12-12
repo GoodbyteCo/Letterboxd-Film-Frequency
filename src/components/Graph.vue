@@ -1,7 +1,12 @@
 <template>
+	<p class="summary" v-if="loaded">
+		<strong>{{ total }} {{ total === 1 ? 'film' : 'films' }} in {{ year }}</strong>
+		<span>Less <i v-for="n in 6" :key="n" :style="{background: 'var(--accent-' + (n-1) + ')'}"></i> More</span>
+	</p>
 	<div>
-		<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 317 41" aria-labelledby="" class="graph">
-			<template v-if="user.username != ''">
+		<svg xmlns="http://www.w3.org/2000/svg" :viewBox="'0 -8 ' + (getWeekNumber(year, getDaysInTheYear(year)) * 6 + 5) + ' 49'" :aria-label="'Daily film counts for ' + year" class="graph">
+			<text v-for="(month, index) in months" :key="month" :x="monthX(index)" y="-2" font-size="4" fill="currentColor">{{ month }}</text>
+			<template v-if="loaded">
 				<a v-for="day in getDaysInTheYear(year)"
 					:key="day"
 					:href="getLink(year, day)"
@@ -49,37 +54,32 @@
 	const props = defineProps<GraphProps>()
 	const user = useUserStore()
 
-	// scale increment = 1/5th the maximum watched in any one day
-	// or if object is undefined, scale increment = 1
-	const scale = computed(() => {
-		try {
-			return Math.max(...Object.values<number>(props.films[props.year] || { 'default': 5 })) / 5
-		}
-		catch (e) {
-			return 1
-		}
-	})
+	const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
+	const monthX = (month: number) => {
+		const day = 1 + (Date.UTC(props.year, month, 1) - Date.UTC(props.year, 0, 1)) / 86400000
+		return getWeekNumber(props.year, day) * 6
+	}
+	const loaded = computed(() => Object.keys(props.films).length > 0)
+	const counts = computed(() => Object.values(props.films[props.year] ?? {}))
+	const total = computed(() => counts.value.reduce((sum, count) => sum + count, 0))
+	const scale = computed(() => Math.max(1, ...counts.value) / 5)
 
-	// Helpers
 	const filmsWatchedOn = (year: number, day: number) => {
-		const date = getDate(year, day);
-		const formattedDate = (date.getMonth() + 1) + '/' + date.getDate()
-		
-		try {
-			return +props.films[year][formattedDate] || 0
-		}
-		catch (e) {
-			return 0
-		}
+		const date = getDate(year, day)
+		return props.films[year]?.[(date.getMonth() + 1) + '/' + date.getDate()] ?? 0
 	}
 
 	const getLink = (year: number, day:number) => {
 		const date = getDate(year, day);
-		return `https://letterboxd.com/${user.username}/films/diary/for/${date.getFullYear()}/${(date.getMonth() + 1).toString().padStart(2, '0')}/${(date.getDate()).toString().padStart(2, '0')}/`
+		return `https://letterboxd.com/${user.username}/diary/films/for/${date.getFullYear()}/${(date.getMonth() + 1).toString().padStart(2, '0')}/${(date.getDate()).toString().padStart(2, '0')}/`
 	}
 </script>
 
 <style scoped>
+	.summary, .summary span { display: flex; align-items: center; gap: 4px; }
+	.summary { justify-content: space-between; margin: 0 var(--space) 18px; flex-wrap: wrap; }
+	.summary span { font-size: 13px; }
+	.summary i { width: 12px; height: 12px; border-radius: 2px; }
 	svg.graph
 	{
 		width: 100%;
