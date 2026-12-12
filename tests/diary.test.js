@@ -25,7 +25,7 @@ test('counts each viewing once across pages and years', async t => {
 	const res = await request()
 	assert.equal(res.statusCode, 200)
 	assert.deepEqual(res.body, { data: { 2025: { '1/2': 2 }, 2024: { '12/31': 1 } } })
-	assert.equal(fetch.mock.calls[1].arguments[0].href, 'https://letterboxd.com/sam/films/diary/page/2/')
+	assert.equal(fetch.mock.calls[1].arguments[0].href, 'https://letterboxd.com/sam/diary/page/2/')
 })
 
 test('rejects invalid usernames before fetching', async t => {
@@ -49,8 +49,8 @@ test('follows current diary links and counts leap-day rewatches', async t => {
 	]
 	const fetch = t.mock.method(global, 'fetch', async () => new Response(pages.shift()))
 	assert.deepEqual((await request()).body.data, { 2024: { '2/29': 2 } })
-	assert.equal(fetch.mock.calls[0].arguments[0].pathname, '/sam/diary/films/')
-	assert.equal(fetch.mock.calls[1].arguments[0].pathname, '/sam/diary/films/page/2/')
+	assert.equal(fetch.mock.calls[0].arguments[0].pathname, '/sam/diary/')
+	assert.equal(fetch.mock.calls[1].arguments[0].pathname, '/sam/diary/page/2/')
 })
 
 test('rejects pagination to a different diary', async t => {
@@ -70,4 +70,23 @@ test('labels the RSS fallback and counts watches by watched date only', async t 
 		? new Response(feed)
 		: new Response('', { status: 403 }))
 	assert.deepEqual((await request()).body, { data: { 2024: { '12/31': 2 } }, partial: true })
+})
+
+test('reads numbered diary pages without an Older link and skips non-film rows', async t => {
+	const first = row('2026/01/02').replace('<tr ', '<tr data-production-uid="film:1" data-viewing-id="100" ')
+	const tv = row('2026/01/01').replace('<tr ', '<tr data-production-uid="episode:1" ')
+	const pages = [
+		'<table>' + first + tv + '</table><li class="paginate-page"><a href="/sam/diary/page/2/">2</a></li>',
+		'<table>' + row('2025/12/31') + '</table><li class="paginate-current">2</li>'
+	]
+	const fetch = t.mock.method(global, 'fetch', async () => new Response(pages.shift()))
+	assert.deepEqual((await request()).body, { data: { 2026: { '1/2': 1 }, 2025: { '12/31': 1 } } })
+	assert.equal(fetch.mock.callCount(), 2)
+})
+
+test('rejects repeated pages instead of reporting duplicate watches', async t => {
+	const entry = row('2026/01/02').replace('<tr ', '<tr data-viewing-id="100" ')
+	t.mock.method(global, 'fetch', async () =>
+		new Response('<table>' + entry + '</table><a rel="next" href="/sam/diary/page/2/">Older</a>'))
+	assert.equal((await request()).statusCode, 502)
 })
