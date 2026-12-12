@@ -50,6 +50,8 @@ async function readDiary(user, year) {
 	const signal = AbortSignal.timeout(50000)
 	const data = {}
 	const viewings = new Set()
+	let total
+	let loaded = 0
 	let page = 1
 	while (url) {
 		const response = await fetch(url, {
@@ -59,14 +61,17 @@ async function readDiary(user, year) {
 		if (page === 1 && response.status === 404) return null
 		if (response.status === 403) {
 			console.warn('Letterboxd diary unavailable', { page, status: response.status, mitigation: response.headers.get('cf-mitigated') })
-			if (Object.keys(data).length) return { data, partial: true, years: [...years] }
-			if (year) throw new Error('Diary year unavailable')
+			if (loaded) return { data, partial: true, years: [...years], loaded, total }
+			if (year) return { error: 'Letterboxd declined access to this year' }
 			return readFeed(user, signal)
 		}
 		if (!response.ok) throw new Error('Letterboxd returned ' + response.status)
 
 		const $ = load(await response.text())
 		if (page === 1 && !year) {
+			const title = $('.section-heading span[title]').attr('title')
+			const count = title?.match(/^([\d,]+)\s+films?$/i)
+			if (count) total = Number(count[1].replaceAll(',', ''))
 			for (const link of $('.smenu-menu a[href*="/for/"]')) {
 				const match = $(link).attr('href').match(/\/for\/(\d{4})\/$/)
 				if (match) years.add(Number(match[1]))
@@ -92,12 +97,15 @@ async function readDiary(user, year) {
 				.find(Boolean)
 			if (!date || (year && date[1] !== year)) throw new Error('Unexpected diary date')
 			countWatch(data, date[1], date[2], date[3])
+			loaded++
 		}
 
 		url = nextPage($, url, user, page, year)
 		page++
 	}
-	if (!Object.keys(data).length) return null
+	if (!loaded) return null
+	// A layout change can hide the next link. Never present a short count as complete.
+	if (loaded < total) return { data, partial: true, years: [...years], loaded, total }
 	return { data }
 }
 
@@ -116,6 +124,7 @@ module.exports = async function handler(req, res) {
 	try {
 		const result = await readDiary(user, year)
 		if (!result) return send(404, { error: 'User or diary not found' })
+		if (result.error) return send(403, result)
 		res.setHeader('Vercel-CDN-Cache-Control', 's-maxage=300')
 		send(200, result)
 	} catch (error) {

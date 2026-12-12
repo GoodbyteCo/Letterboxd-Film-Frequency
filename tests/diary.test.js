@@ -96,7 +96,7 @@ test('keeps scraped viewings and year choices if a later page is unavailable', a
 		+ '<table>' + row('2026/01/02') + '</table><a rel="next" href="/sam/diary/films/page/2/">Older</a>'
 	const fetch = t.mock.method(global, 'fetch', async url =>
 		url.pathname === '/sam/diary/' ? new Response(html) : new Response('', { status: 403 }))
-	assert.deepEqual((await request()).body, { data: { 2026: { '1/2': 1 } }, partial: true, years: [2023] })
+	assert.deepEqual((await request()).body, { data: { 2026: { '1/2': 1 } }, partial: true, years: [2023], loaded: 1 })
 	assert.equal(fetch.mock.callCount(), 2)
 })
 
@@ -110,4 +110,20 @@ test('the year filter stays within the selected year across pages', async t => {
 	assert.deepEqual((await request('sam', '2023')).body, { data: { 2023: { '12/31': 1, '2/1': 1 } } })
 	assert.equal(fetch.mock.calls[0].arguments[0].pathname, '/sam/diary/films/for/2023/')
 	assert.equal(fetch.mock.callCount(), 2)
+})
+
+test('flags incomplete coverage when the public heading reports more films', async t => {
+	const html = '<h1 class="section-heading"><span title="1,234&nbsp;films">Diary</span></h1>'
+		+ '<table>' + row('2026/01/01') + '</table>'
+	t.mock.method(global, 'fetch', async () => new Response(html))
+	const { body } = await request()
+	assert.equal(body.partial, true)
+	assert.equal(body.total, 1234)
+	assert.equal(body.loaded, 1)
+})
+
+test('a blocked year never substitutes recent RSS entries', async t => {
+	const fetch = t.mock.method(global, 'fetch', async () => new Response('', { status: 403 }))
+	assert.equal((await request('sam', '2024')).statusCode, 403)
+	assert.equal(fetch.mock.callCount(), 1)
 })
