@@ -9,6 +9,7 @@
 		"preview": "node --use-env-proxy node_modules/vite/bin/vite.js preview"
 	},
 	"dependencies": {
+		"@vercel/functions": "^4.0.0",
 		"cheerio": "^1.1.2",
 		"csv-parse": "^6.2.1",
 		"pinia": "^2.0.35",

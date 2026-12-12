@@ -1,4 +1,6 @@
 const { load } = require('cheerio')
+const { getCache } = require('@vercel/functions')
+const { cachedDiary } = require('../lib/diary-cache')
 const origin = 'https://letterboxd.com'
 
 const userAgent = 'FilmFrequency (+https://filmfrequency.com)'
@@ -122,10 +124,13 @@ module.exports = async function handler(req, res) {
 	if (!user || !/^[\w-]+$/.test(user)) return send(400, { error: 'Invalid username' })
 	if (year !== null && !/^\d{4}$/.test(year)) return send(400, { error: 'Invalid diary year' })
 	try {
-		const result = await readDiary(user, year)
+		const { result, hit } = process.env.VERCEL === '1'
+			? await cachedDiary(getCache({ namespace: 'filmfrequency-public-v1' }), user, year, readDiary)
+			: { result: await readDiary(user, year) }
+		if (hit !== undefined) res.setHeader('X-Diary-Cache', hit ? 'HIT' : 'MISS')
 		if (!result) return send(404, { error: 'User or diary not found' })
 		if (result.error) return send(403, result)
-		res.setHeader('Vercel-CDN-Cache-Control', 's-maxage=300')
+		res.setHeader('Vercel-CDN-Cache-Control', 's-maxage=60')
 		send(200, result)
 	} catch (error) {
 		console.error('Diary lookup failed:', error.message)

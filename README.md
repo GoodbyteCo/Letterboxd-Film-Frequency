@@ -2,8 +2,9 @@
 **A contribution graph for Letterboxd**
 
 Film Frequency generates Github-like contribution graphs based on the number of films you've logged each day. 
-Just enter your Letterboxd username and select the year. Note that your Letterboxd profile must be public for
-the site to work, and that only _logged_ movies are counted towards the graph.
+Enter a username, @handle, or Letterboxd profile or diary link. The graph opens
+on the newest available year. Only dated watches in public diaries can be
+fetched by username.
 
 ![Screenshot of the Film Frequency website](screenshot.png)
 
@@ -21,6 +22,11 @@ already read. Selecting an unloaded year requests its public Diary Year page
 at `/api?user=USERNAME&year=YYYY`. If the first page is unavailable with HTTP
 403, the app uses the public RSS feed instead. Both partial results are labeled.
 An empty square in a partial graph does not mean no films were watched.
+
+On Vercel, Runtime Cache reuses public results in the same region for 15 minutes
+for complete diaries and 5 minutes for partial diaries. A denied year has a
+1-minute cooldown. The CDN can cache successful responses for another minute.
+Caching reduces repeated requests but cannot fill missing dates.
 
 For complete history, download your [Letterboxd export](https://letterboxd.com/settings/data/),
 unzip it and select **Import diary.csv**. Film Frequency counts the **Watched Date**

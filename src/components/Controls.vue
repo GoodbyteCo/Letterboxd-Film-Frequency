@@ -4,11 +4,13 @@
 			<legend>Graph settings</legend>
 
 			<div class="username">
-				<label for="username">Letterboxd username</label>
+				<label for="username">Letterboxd username or link</label>
 				<input type="text"
 					id="username" 
 					name="u"
-					placeholder="ex: holopollock"
+					placeholder="holopollock"
+					autocapitalize="none"
+					spellcheck="false"
 					v-model.trim="name"
 					@input="!($event.target as HTMLInputElement).value && emit('lookup', '')"
 					required
