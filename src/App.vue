@@ -1,6 +1,7 @@
 <template>
 	<controls 
-		v-on:changeYear="year = +$event"
+		v-model:year="year"
+		@lookup="updateGraph"
 		:lowest-year="lowestYear"
 	/>
 	<status :message="statusMessage" :type="statusType"/>
@@ -9,12 +10,12 @@
 </template>
 
 <script setup lang="ts">
-	import { ref, watch } from 'vue'
+	import { ref } from 'vue'
 	import Controls from './components/Controls.vue'
 	import Status from './components/Status.vue'
 	import Graph from './components/Graph.vue'
 	import GoodbyteFooter from './components/Footer.vue'
-import { useUserStore } from './store/user'
+	import { useUserStore } from './store/user'
 
 	// Data
 	const user = useUserStore()
@@ -24,12 +25,13 @@ import { useUserStore } from './store/user'
 	const statusMessage = ref('Enter your Letterboxd username to get data.')
 	const statusType = ref('') // 'error', 'info', or empty
 
-	watch(user, (newUser) => {
-		updateGraph(newUser.username)
-	})
-
-	const updateGraph = (username: string) => {
-
+	let activeLookup: AbortController | undefined
+	const updateGraph = async (username: string) => {
+		activeLookup?.abort()
+		user.username = username.trim()
+		films.value = {}
+		lowestYear.value = 2011
+		year.value = new Date().getFullYear()
 		if (username.trim().length <= 0) {
 			statusMessage.value = 'Enter your Letterboxd username to get data.'
 			statusType.value = ''
@@ -39,36 +41,30 @@ import { useUserStore } from './store/user'
 
 		statusMessage.value = 'Loading...'
 		statusType.value = 'info'
-		window.history.replaceState(null, "", '?u=' + username);
-
-		fetch(`/api?user=${username}`)
-			.then(function (res) {
-
-				if (res.status == 404) {
-					statusMessage.value = 'Error: username not found'
-					statusType.value = 'error'
-					return ""
-				}
-				else if (res.status == 500) {
-					statusMessage.value = 'Internal server error'
-					statusType.value = 'error'
-					return ""
-				}
-				else {
-					statusMessage.value = ''
-					statusType.value = ''
-				}
-
-				return res.json()
-			})
-			.then(function(json) {
-				console.log(json.data)
-				films.value = json.data
-				const years = Object.keys(json.data).map<number>(value => +value)
-				lowestYear.value = Math.min(...years)
-			})
+		activeLookup = new AbortController()
+		const { signal } = activeLookup
+		const encoded = encodeURIComponent(user.username)
+		window.history.replaceState(null, "", '?u=' + encoded)
+		try {
+			const res = await fetch('/api?user=' + encoded, { signal })
+			const json = await res.json()
+			if (signal.aborted) return
+			if (!res.ok) throw new Error(json.error)
+			films.value = json.data
+			const years = Object.keys(json.data).map(Number)
+			lowestYear.value = Math.min(year.value, ...years)
+			year.value = Math.min(year.value, Math.max(...years))
+			statusMessage.value = ''
+			statusType.value = ''
+		} catch (error) {
+			if (signal.aborted) return
+			statusMessage.value = error instanceof Error ? error.message : 'Diary lookup failed'
+			statusType.value = 'error'
+		}
 	}
 
+	const initialUser = new URLSearchParams(window.location.search).get('u')
+	if (initialUser) updateGraph(initialUser)
 </script>
 
 <style>
