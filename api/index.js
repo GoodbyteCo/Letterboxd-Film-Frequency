@@ -28,36 +28,33 @@ async function readFeed(user, signal) {
 	return { data, partial: true }
 }
 
-// Use the ordinary public Diary tab, just as Watchlist Picker uses the public
-// watchlist. Only the page number comes from Letterboxd, never the fetch target.
-function nextPage($, base, page) {
+// The public /diary/ tab links to /diary/films/page/2/ for older entries.
+// Follow the site's own pagination, restricted to this user's next diary page.
+function nextPage($, url, user, page) {
 	const next = $('.paginate-nextprev a.next, a[rel="next"]').attr('href')
-	if (!next) {
-		const last = Number($('.paginate-page a').last().text().trim())
-		return Number.isSafeInteger(last) && last > page ? page + 1 : null
-	}
-	const link = new URL(next, base)
+		?? $('.paginate-page a').filter((_, a) => Number($(a).text()) === page + 1).attr('href')
+	if (!next) return null
+	const link = new URL(next, url)
 	const match = link.pathname.match(/^\/([\w-]+)\/(?:diary(?:\/films)?|films\/diary)\/page\/(\d+)\/?$/i)
-	if (link.origin !== origin || !match || match[1].toLowerCase() !== base.pathname.split('/')[1].toLowerCase()
+	if (link.origin !== origin || !match || match[1].toLowerCase() !== user.toLowerCase()
 		|| Number(match[2]) !== page + 1) {
 		throw new Error('Unexpected diary pagination')
 	}
-	return page + 1
+	return new URL(link.pathname, origin)
 }
 
 async function readDiary(user) {
-	const base = new URL('/' + user + '/diary/', origin)
+	let url = new URL('/' + user + '/diary/', origin)
 	const signal = AbortSignal.timeout(50000)
 	const data = {}
 	const viewings = new Set()
 	let page = 1
-	while (page) {
-		const url = page === 1 ? base : new URL('page/' + page + '/', base)
+	while (url) {
 		const response = await fetch(url, {
 			signal,
 			headers: { Accept: 'text/html', 'User-Agent': userAgent }
 		})
-		if (url === base && response.status === 404) return null
+		if (page === 1 && response.status === 404) return null
 		if (response.status === 403) {
 			console.warn('Letterboxd diary unavailable', { page, status: response.status, mitigation: response.headers.get('cf-mitigated') })
 			return readFeed(user, signal)
@@ -67,7 +64,7 @@ async function readDiary(user) {
 		const $ = load(await response.text())
 		const rows = $('tr.diary-entry-row, #diary-table tbody tr, table.diary-table tbody tr')
 		if (!rows.length) {
-			if (url === base && $('.empty-text, .no-results').length) return null
+			if (page === 1 && $('.empty-text, .no-results').length) return null
 			throw new Error('Unrecognized diary page')
 		}
 
@@ -87,7 +84,8 @@ async function readDiary(user) {
 			countWatch(data, date[1], date[2], date[3])
 		}
 
-		page = nextPage($, base, page)
+		url = nextPage($, url, user, page)
+		page++
 	}
 	if (!Object.keys(data).length) return null
 	return { data }

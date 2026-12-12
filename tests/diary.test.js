@@ -25,7 +25,7 @@ test('counts each viewing once across pages and years', async t => {
 	const res = await request()
 	assert.equal(res.statusCode, 200)
 	assert.deepEqual(res.body, { data: { 2025: { '1/2': 2 }, 2024: { '12/31': 1 } } })
-	assert.equal(fetch.mock.calls[1].arguments[0].href, 'https://letterboxd.com/sam/diary/page/2/')
+	assert.equal(fetch.mock.calls[1].arguments[0].href, 'https://letterboxd.com/sam/films/diary/page/2/')
 })
 
 test('rejects invalid usernames before fetching', async t => {
@@ -50,7 +50,7 @@ test('follows current diary links and counts leap-day rewatches', async t => {
 	const fetch = t.mock.method(global, 'fetch', async () => new Response(pages.shift()))
 	assert.deepEqual((await request()).body.data, { 2024: { '2/29': 2 } })
 	assert.equal(fetch.mock.calls[0].arguments[0].pathname, '/sam/diary/')
-	assert.equal(fetch.mock.calls[1].arguments[0].pathname, '/sam/diary/page/2/')
+	assert.equal(fetch.mock.calls[1].arguments[0].pathname, '/sam/diary/films/page/2/')
 })
 
 test('rejects pagination to a different diary', async t => {
