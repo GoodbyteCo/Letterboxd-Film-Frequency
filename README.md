@@ -8,6 +8,15 @@ fetched by username.
 
 ![Screenshot of the Film Frequency website](screenshot.png)
 
+### Import your full diary
+
+1. Choose [Export from Letterboxd](https://letterboxd.com/data/export/) and sign in to Letterboxd if prompted. If the download doesn't start, use [Data settings](https://letterboxd.com/settings/data/).
+2. Drop the downloaded ZIP anywhere on Film Frequency or choose it from your device. The graph opens automatically. No username or unzipping is required.
+
+Film Frequency reads only `diary.csv` from the export and counts each **Watched Date**,
+including rewatches. You can also choose `diary.csv` directly. The file stays in
+your browser. Clearing the diary or reloading the page removes the imported graph.
+
 ### Operational notes
 
 The Vue app and Vercel diary handler share a Node.js development server.
@@ -27,7 +36,3 @@ On Vercel, Runtime Cache reuses public results in the same region for 15 minutes
 for complete diaries and 5 minutes for partial diaries. A denied year has a
 1-minute cooldown. The CDN can cache successful responses for another minute.
 Caching reduces repeated requests but cannot fill missing dates.
-
-For complete history, download your [Letterboxd export](https://letterboxd.com/settings/data/),
-unzip it and select **Import diary.csv**. Film Frequency counts the **Watched Date**
-column locally in the browser. The file is never sent to the server.
