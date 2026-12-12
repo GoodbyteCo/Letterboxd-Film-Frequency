@@ -29,6 +29,7 @@
 	import Graph from './components/Graph.vue'
 	import GoodbyteFooter from './components/Footer.vue'
 	import { useUserStore } from './store/user'
+	import { usernameFromInput } from './utils/username'
 
 	// Data
 	const user = useUserStore()
@@ -41,7 +42,7 @@
 	const partialYears = new Set<number>()
 	const imported = ref(false)
 	const films = ref<Record<string, Record<string, number>>>({})
-	const statusMessage = ref('Enter your Letterboxd username to get data.')
+	const statusMessage = ref('Enter a Letterboxd username or profile link.')
 	const statusType = ref('') // 'error', 'info', or empty
 
 	let activeLookup: AbortController | undefined
@@ -87,7 +88,7 @@
 
 	const updateGraph = async (username: string, file?: File) => {
 		activeLookup?.abort()
-		user.username = username.trim()
+		user.username = usernameFromInput(username)
 		films.value = {}
 		partial.value = false
 		rss.value = false
@@ -100,8 +101,8 @@
 		const encoded = encodeURIComponent(user.username)
 		window.history.replaceState(null, '', encoded ? '?u=' + encoded : '/')
 		if (!encoded && !file) {
-			statusMessage.value = 'Enter your Letterboxd username to get data.'
-			statusType.value = ''
+			statusMessage.value = 'Enter a Letterboxd username or profile link.'
+			statusType.value = username.trim() ? 'error' : ''
 			return
 		}
 
