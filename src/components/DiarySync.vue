@@ -11,12 +11,12 @@
 		</div>
 		<form v-else @submit.prevent="emit('check', username)">
 			<div class="row">
-				<label for="sync-user">Update on each visit</label>
+				<label for="sync-user">Save once for automatic updates</label>
 				<input id="sync-user" v-model.trim="username" required type="text" placeholder="Letterboxd username"
 					aria-label="Letterboxd username for updates" autocapitalize="none" spellcheck="false" :disabled="busy">
 				<button :disabled="busy">{{ busy ? 'Checking…' : saved ? 'Replace saved diary' : 'Save & auto-update' }}</button>
 			</div>
-			<small>Save daily counts and recent entry IDs here. Only your username is sent to check public RSS.
+			<small>Save counts and recent entry IDs in this browser. Only your username is sent to check for new watches.
 				<span v-if="saved">This replaces @{{ saved.username }} on this device.</span>
 			</small>
 		</form>
@@ -60,8 +60,12 @@
 	small { display: block; margin-top: 4px; font-size: 0.83rem; }
 	p { color: #ffa59c; margin-bottom: 0; }
 	a { color: inherit; }
-	@media (max-width: 680px) {
+	@media (max-width: 799px), (max-width: 960px) and (max-height: 540px) {
+		.sync { margin-top: 0; }
 		.row { flex-direction: column; align-items: stretch; gap: 8px; }
-		input { font-size: 1rem; }
+		small { margin-top: 8px; }
+		input, button { font-size: 1rem; min-height: 46px; border-radius: 10px; box-sizing: border-box; }
+		form button { color: var(--dark); background: var(--accent-5); font-weight: 600; }
+		form label { color: var(--light); font-weight: 400; }
 	}
 </style>

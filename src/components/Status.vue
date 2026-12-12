@@ -1,5 +1,5 @@
 <template>
-	<div v-show="message.trim().length > 0" aria-live="polite" role="alert">
+	<div v-show="message.trim().length > 0" :class="{ prompt: !type }" aria-live="polite" role="alert">
 		<p :class="type">{{ message }}</p>
 	</div>
 </template>
@@ -50,5 +50,10 @@
 	p.error
 	{
 		border-color: var(--red);
+	}
+	@media (max-width: 799px), (max-width: 960px) and (max-height: 540px) {
+		.prompt { display: none; }
+		div { position: static; height: auto; margin-bottom: var(--space); }
+		p { max-width: none; line-height: 1.45; }
 	}
 </style>

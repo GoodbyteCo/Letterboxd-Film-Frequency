@@ -1,23 +1,41 @@
 <template>
-	<form @submit.prevent="emit('lookup', name)">
-		<fieldset>
+	<form @submit.prevent="input?.blur(); emit('lookup', name)">
+		<fieldset :class="{ compact: local && !searchOpen }">
 			<legend>Graph settings</legend>
+
+			<div class="brand" :class="{ intro: !hasDiary }">
+				<h1>
+					<svg width="23" height="23" viewBox="0 0 23 23" aria-hidden="true">
+						<rect v-for="(shade, i) in [1,3,0,2,5,2,0,2,4]" :key="i"
+							:x="i % 3 * 8" :y="Math.floor(i / 3) * 8" width="6.5" height="6.5" rx="1.5"
+							:fill="'var(--accent-' + shade + ')'"/>
+					</svg>
+					Film Frequency
+				</h1>
+				<p v-if="!hasDiary">See your year in films, day by day.</p>
+			</div>
+			<button v-if="local" class="search-toggle" type="button" aria-label="Look up a profile"
+				:aria-expanded="searchOpen" aria-controls="username" @click="toggleSearch">
+				<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+					<circle cx="8" cy="8" r="6"/><path d="M12.5 12.5L18 18"/>
+				</svg>
+			</button>
 
 			<div class="username">
 				<label for="username">Letterboxd username or link</label>
 				<input type="text"
-					id="username" 
+					id="username" ref="input" enterkeyhint="search" autocorrect="off"
 					name="u"
 					placeholder="holopollock"
 					autocapitalize="none"
 					spellcheck="false"
 					v-model.trim="name"
-					@input="!($event.target as HTMLInputElement).value && emit('lookup', '')"
+					@input="!local && !($event.target as HTMLInputElement).value && emit('lookup', '')"
 					required
 				>
 			</div>
 
-			<div>
+			<div class="year" :class="{ empty: !hasDiary }">
 				<label for="year">Year</label>
 				<select id="year" :value="year" @change="emit('update:year', +($event.target as HTMLSelectElement).value)">
 					<option v-for="n in currentYear - lowestYear + 1" :key="n" :value="currentYear - n + 1">
@@ -31,14 +49,20 @@
 </template>
 
 <script setup lang="ts">
-	import { ref, watch } from 'vue'
+	import { nextTick, ref, watch } from 'vue'
 	import { useUserStore } from '../store/user'
 
-	defineProps<{ year: number, lowestYear: number }>()
+	defineProps<{ year: number, lowestYear: number, local: boolean, hasDiary: boolean }>()
 	const emit = defineEmits<{
 		(event: 'update:year', value: number): void
 		(event: 'lookup', value: string): void
 	}>()
+	const searchOpen = ref(false)
+	const input = ref<HTMLInputElement>()
+	function toggleSearch() {
+		searchOpen.value = !searchOpen.value
+		if (searchOpen.value) nextTick(() => input.value?.focus())
+	}
 	const currentYear = new Date().getFullYear()
 	const user = useUserStore()
 	const name = ref(user.username)
@@ -150,16 +174,81 @@
 		user-select: none;
 	}
 
-	@media screen and (max-width: 600px)
-	{
-		fieldset
-		{
-			flex-direction: column;
+	.brand, .search-toggle { display: none; }
+	@media (max-width: 799px), (max-width: 960px) and (max-height: 540px) {
+		fieldset {
+			min-width: 0;
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto auto;
+			align-items: end;
+			gap: 14px 8px;
 		}
-		button[type="submit"] {
-			width: 100%;
+		.brand { display: block; grid-area: 1 / 1; align-self: center; }
+		.brand.intro { grid-column: 1 / -1; }
+		.brand p { font-size: 0.95rem; margin: 8px 0 6px; }
+		h1 {
+			margin: 0;
+			display: flex;
+			align-items: center;
+			gap: 9px;
+			color: #f1f5fa;
+			font-size: clamp(1rem, 5.3vw, 1.35rem);
+			font-weight: 650;
+			letter-spacing: -0.035em;
 		}
-
-		fieldset > div { width: 100%; }
+		h1 svg { flex: none; }
+		.search-toggle {
+			grid-column: 2;
+			grid-row: 1;
+			display: grid;
+			place-items: center;
+			width: 44px;
+			padding: 0;
+			background: transparent;
+			border: none;
+			box-shadow: none;
+		}
+		.search-toggle[aria-expanded=true] { color: var(--accent-5); }
+		.year { grid-column: 3; grid-row: 1; }
+		.year.empty, .compact .username, .compact button[type=submit] { display: none; }
+		.year label { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); margin: 0; }
+		.username { grid-column: 1 / 3; grid-row: 2; }
+		label {
+			margin: 0 0 7px;
+			opacity: 1;
+			font-size: 0.875rem;
+			text-transform: none;
+			letter-spacing: 0;
+		}
+		input, select, button {
+			min-height: 46px;
+			font-size: 1rem;
+			padding: 0 12px;
+			border-radius: 10px;
+			border-color: #41505f;
+		}
+		select {
+			min-height: 44px;
+			padding-right: 28px;
+			background-position: right 10px center;
+			background-size: 11px;
+			font-weight: 600;
+		}
+		input::placeholder { opacity: 0.65; }
+		button[type=submit] {
+			grid-column: 3;
+			grid-row: 2;
+			font-weight: 600;
+		}
+	}
+	@media (max-width: 389px) {
+		fieldset:has(.search-toggle[aria-expanded=true]) h1 svg { display: none; }
+	}
+	@media (max-width: 359px) {
+		h1 { gap: 6px; }
+		h1 svg { width: 18px; }
+		.username label { font-size: 0.8rem; }
+		fieldset { column-gap: 5px; }
+		button[type=submit] { padding: 0 9px; }
 	}
 </style>

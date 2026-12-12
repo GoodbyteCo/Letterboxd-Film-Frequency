@@ -3,50 +3,27 @@
 		<strong>{{ total }} {{ total === 1 ? 'film' : 'films' }} in {{ year }}{{ partial ? ' (partial)' : '' }}</strong>
 		<span>Less <i v-for="n in 6" :key="n" :style="{background: 'var(--accent-' + (n-1) + ')'}"></i> More</span>
 	</p>
-	<div ref="calendar">
-		<svg xmlns="http://www.w3.org/2000/svg" :viewBox="'0 -8 ' + (getWeekNumber(year, getDaysInTheYear(year)) * 6 + 5) + ' 49'" :aria-label="'Daily film counts for ' + year" class="graph">
-			<text v-for="(month, index) in months" :key="month" :x="monthX(index)" y="-2" font-size="4" fill="currentColor">{{ month }}</text>
-			<template v-if="loaded">
-				<a v-for="day in getDaysInTheYear(year)"
-					:key="day"
-					:href="user.username ? getLink(year, day) : undefined"
-					:aria-label="dayLabel(day)"
-					target="_blank"
-					rel="noreferrer noopener"
-				>
-					<rect  
-						:transform="'translate('+((getWeekNumber(year, day)) * 6)+' '+(getWeekDay(year, day) * 6)+')'" 
-						:fill="'var(--accent-'+Math.ceil(filmsWatchedOn(year, day) / scale)+')'"
-						v-tippy="{ content: dayLabel(day) }"
-						width="5" height="5"
-					/>
-				</a>
-			</template>
-			<template v-else>
-				<rect v-for="day in getDaysInTheYear(year)"
-					:key="day"
-					:transform="'translate('+((getWeekNumber(year, day)) * 6)+' '+(getWeekDay(year, day) * 6)+')'" 
-					:fill="'var(--accent-0)'"
-					v-tippy="{ content: '<b>0 films</b> watched on '+getDate(year, day).toLocaleDateString() }"
-					width="5" height="5"
-				/>
-			</template>
-		</svg>
-	</div>
-	<p id="scroll-prompt">
-		Scroll
-		<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 24" class="icon">
-			<path d="M28 4l-1.4 1.4 5.6 5.6H0v2h32.2l-5.6 5.6L28 20l8-8z"/>
-		</svg>
-	</p>
+	<template v-if="small">
+		<mobile-graph v-if="loaded" :key="year" :days="days" :partial="partial"/>
+	</template>
+	<svg v-else xmlns="http://www.w3.org/2000/svg" :viewBox="'0 -8 ' + (getWeekNumber(year, days.length) * 6 + 5) + ' 49'"
+		:aria-label="'Daily film counts for ' + year" class="graph">
+		<text v-for="(month, index) in months" :key="month" :x="monthX(index)" y="-2" font-size="4" fill="currentColor">{{ month }}</text>
+		<a v-for="(day, index) in days" :key="index" :href="day.href" :aria-label="day.label"
+			target="_blank" rel="noreferrer noopener">
+			<rect :x="getWeekNumber(year, index + 1) * 6" :y="day.date.getDay() * 6"
+				:fill="'var(--accent-' + day.shade + ')'" v-tippy="{ content: day.label }" width="5" height="5"/>
+		</a>
+	</svg>
 </template>
 
 <script setup lang="ts">
-	import { computed, ref, watch } from 'vue'
-	import { useUserStore } from '../store/user';
-	import { getDate, getWeekDay, getWeekNumber, getDaysInTheYear } from '../utils/date'
+	import { computed, onUnmounted, ref } from 'vue'
+	import MobileGraph from './MobileGraph.vue'
+	import { useUserStore } from '../store/user'
+	import { getDate, getWeekNumber, getDaysInTheYear } from '../utils/date'
+	import type { FilmDay } from '../utils/calendar'
 
-	// Cant move to own file see: https://github.com/vuejs/vue-next/issues/4294
 	type GraphProps = {
 		year: number,
 		partial: boolean,
@@ -54,12 +31,11 @@
 	}
 	const props = defineProps<GraphProps>()
 	const user = useUserStore()
-
-	const calendar = ref<HTMLDivElement>()
-	watch([() => props.films, () => props.year], () => {
-		const el = calendar.value
-		if (el) el.scrollLeft = props.partial ? el.scrollWidth : 0
-	}, { flush: 'post' })
+	const media = window.matchMedia('(max-width: 799px), (max-width: 960px) and (max-height: 540px)')
+	const small = ref(media.matches)
+	const resize = () => { small.value = media.matches }
+	media.addEventListener('change', resize)
+	onUnmounted(() => media.removeEventListener('change', resize))
 
 	const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 	const monthX = (month: number) => {
@@ -71,22 +47,20 @@
 	const total = computed(() => counts.value.reduce((sum, count) => sum + count, 0))
 	const scale = computed(() => Math.max(1, ...counts.value) / 5)
 
-	const filmsWatchedOn = (year: number, day: number) => {
-		const date = getDate(year, day)
-		return props.films[year]?.[(date.getMonth() + 1) + '/' + date.getDate()] ?? 0
-	}
-
-	const dayLabel = (day: number) => {
-		const count = filmsWatchedOn(props.year, day)
-		const date = getDate(props.year, day).toLocaleDateString()
-		if (props.partial && !count) return 'No data for ' + date
-		return count + (count === 1 ? ' film' : ' films') + ' watched on ' + date
-	}
-
-	const getLink = (year: number, day:number) => {
-		const date = getDate(year, day);
-		return `https://letterboxd.com/${user.username}/diary/films/for/${date.getFullYear()}/${(date.getMonth() + 1).toString().padStart(2, '0')}/${(date.getDate()).toString().padStart(2, '0')}/`
-	}
+	// Both layouts use the same local dates, color scale and public diary links.
+	const days = computed<FilmDay[]>(() => Array.from({ length: getDaysInTheYear(props.year) }, (_, index) => {
+		const date = getDate(props.year, index + 1)
+		const month = date.getMonth() + 1
+		const day = date.getDate()
+		const count = props.films[props.year]?.[month + '/' + day] ?? 0
+		const label = props.partial && !count ? 'No data for ' + date.toLocaleDateString()
+			: count + (count === 1 ? ' film' : ' films') + ' watched on ' + date.toLocaleDateString()
+		const href = loaded.value && user.username
+			? 'https://letterboxd.com/' + user.username + '/diary/films/for/' + props.year + '/'
+				+ String(month).padStart(2, '0') + '/' + String(day).padStart(2, '0') + '/'
+			: undefined
+		return { date, count, shade: Math.ceil(count / scale.value), label, href }
+	}))
 </script>
 
 <style scoped>
@@ -94,114 +68,20 @@
 	.summary { justify-content: space-between; margin: 0 var(--space) 18px; flex-wrap: wrap; }
 	.summary span { font-size: 13px; }
 	.summary i { width: 12px; height: 12px; border-radius: 2px; }
-	svg.graph
-	{
+	svg.graph {
 		width: 100%;
-		min-width: 800px;
 		box-sizing: border-box;
 		padding: 0 var(--space) var(--space);
 	}
-	
-	svg.graph a, svg.graph rect
-	{
-		outline: none;
-	}
-
-	div
-	{
-		width: 100%;
-		overflow: scroll;
-
-		-ms-overflow-style: none;  /* IE and Edge */
-		scrollbar-width: none;  /* Firefox */
-	}
-
-	/* Chrome, Safari and Opera */
-	div::-webkit-scrollbar
-	{
-		display: none;
-	}
-
-	div::before, div::after
-	{
-		content: "";
-		display: block;
-		position: fixed;
-		top: 0;
-		right: 0;
-		bottom: 0;
-
-		width: var(--space);
-		pointer-events: none;
-		background: linear-gradient(to right,
-		rgba(25, 30, 37, 0.000) 0%,
-		rgba(25, 30, 37, 0.013) 9.6%,
-		rgba(25, 30, 37, 0.049) 18.1%,
-		rgba(25, 30, 37, 0.104) 25.6%,
-		rgba(25, 30, 37, 0.175) 32.3%,
-		rgba(25, 30, 37, 0.259) 38.4%,
-		rgba(25, 30, 37, 0.352) 44.0%,
-		rgba(25, 30, 37, 0.450) 49.3%,
-		rgba(25, 30, 37, 0.550) 54.4%,
-		rgba(25, 30, 37, 0.648) 59.6%,
-		rgba(25, 30, 37, 0.741) 65.0%,
-		rgba(25, 30, 37, 0.825) 70.6%,
-		rgba(25, 30, 37, 0.896) 76.8%,
-		rgba(25, 30, 37, 0.951) 83.7%,
-		rgba(25, 30, 37, 0.987) 91.3%,
-		rgba(25, 30, 37, 1.000) 100%);
-	}
-
-	div::before
-	{
-		left: 0;
-		right: unset;
-		background: linear-gradient(to left,
-		rgba(25, 30, 37, 0.000) 0%,
-		rgba(25, 30, 37, 0.013) 9.6%,
-		rgba(25, 30, 37, 0.049) 18.1%,
-		rgba(25, 30, 37, 0.104) 25.6%,
-		rgba(25, 30, 37, 0.175) 32.3%,
-		rgba(25, 30, 37, 0.259) 38.4%,
-		rgba(25, 30, 37, 0.352) 44.0%,
-		rgba(25, 30, 37, 0.450) 49.3%,
-		rgba(25, 30, 37, 0.550) 54.4%,
-		rgba(25, 30, 37, 0.648) 59.6%,
-		rgba(25, 30, 37, 0.741) 65.0%,
-		rgba(25, 30, 37, 0.825) 70.6%,
-		rgba(25, 30, 37, 0.896) 76.8%,
-		rgba(25, 30, 37, 0.951) 83.7%,
-		rgba(25, 30, 37, 0.987) 91.3%,
-		rgba(25, 30, 37, 1.000) 100%);
-	}
-
-	#scroll-prompt
-	{
-		display: none;
-		margin: 0 var(--space);
-		opacity: 0.4;
-		user-select: none;
-
-		font-size: 0.8rem;
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-		line-height: 1rem;
-		text-align: right;
-	}
-
-	svg.icon
-	{
-		fill: var(--light);
-		height: 1rem;
-		margin-left: 1ch;
-		transform: translateY(3px);
-	}
-
-	@media screen and (max-width: 795px)
-	{
-		#scroll-prompt
-		{
-			display: block;
+	@media (max-width: 799px), (max-width: 960px) and (max-height: 540px) {
+		.summary {
+			border-top: 1px solid #34414c;
+			padding-top: 18px;
+			margin-bottom: 16px;
+			gap: 8px;
 		}
+		.summary strong { color: #eef4fa; }
+		.summary span { gap: 3px; font-size: 12px; }
+		.summary i { width: 10px; height: 10px; }
 	}
 </style>
