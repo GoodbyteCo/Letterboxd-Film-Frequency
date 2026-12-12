@@ -59,3 +59,15 @@ test('rejects pagination to a different diary', async t => {
 	assert.equal((await request()).statusCode, 502)
 	assert.equal(fetch.mock.callCount(), 1)
 })
+
+test('labels the RSS fallback and counts watches by watched date only', async t => {
+	const feed = `<rss xmlns:letterboxd="https://letterboxd.com"><channel>
+		<item><pubDate>2025-01-01</pubDate><letterboxd:watchedDate>2024-12-31</letterboxd:watchedDate></item>
+		<item><letterboxd:watchedDate>2024-12-31</letterboxd:watchedDate></item>
+		<item><title>List</title></item>
+	</channel></rss>`
+	t.mock.method(global, 'fetch', async url => url.pathname === '/sam/rss/'
+		? new Response(feed)
+		: new Response('', { status: 403 }))
+	assert.deepEqual((await request()).body, { data: { 2024: { '12/31': 2 } }, partial: true })
+})

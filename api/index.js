@@ -1,6 +1,33 @@
 const { load } = require('cheerio')
 const origin = 'https://letterboxd.com'
 
+const userAgent = 'FilmFrequency/1.0 (+https://filmfrequency.com)'
+
+function countWatch(data, year, month, day) {
+	const counts = data[year] ??= {}
+	const key = Number(month) + '/' + Number(day)
+	counts[key] = (counts[key] ?? 0) + 1
+}
+
+// Letterboxd publishes a limited feed even when the diary HTML is unavailable.
+async function readFeed(user, signal) {
+	const response = await fetch(new URL('/' + user + '/rss/', origin), {
+		signal,
+		headers: { Accept: 'application/rss+xml, application/xml, text/xml', 'User-Agent': userAgent }
+	})
+	if (response.status === 404) return null
+	if (!response.ok) throw new Error('Letterboxd feed returned ' + response.status)
+	const $ = load(await response.text(), { xml: true })
+	const data = {}
+	for (const entry of $('channel > item')) {
+		const date = $(entry).children('letterboxd\\:watchedDate').text()
+		const match = date.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+		if (match) countWatch(data, match[1], match[2], match[3])
+	}
+	if (!Object.keys(data).length) throw new Error('No dated watches in feed')
+	return { data, partial: true }
+}
+
 async function readDiary(user) {
 	const base = new URL('/' + user + '/diary/films/', origin)
 	const signal = AbortSignal.timeout(50000)
@@ -12,9 +39,13 @@ async function readDiary(user) {
 		visited.add(url.pathname)
 		const response = await fetch(url, {
 			signal,
-			headers: { Accept: 'text/html', 'User-Agent': 'FilmFrequency (+https://filmfrequency.com)' }
+			headers: { Accept: 'text/html', 'User-Agent': userAgent }
 		})
 		if (url === base && response.status === 404) return null
+		if (response.status === 403) {
+			console.warn('Letterboxd diary unavailable', response.status, response.headers.get('cf-mitigated') || '')
+			return readFeed(user, signal)
+		}
 		if (!response.ok) throw new Error('Letterboxd returned ' + response.status)
 
 		const $ = load(await response.text())
@@ -30,10 +61,7 @@ async function readDiary(user) {
 				.map(a => $(a).attr('href').match(/\/for\/(\d{4})\/(\d{1,2})\/(\d{1,2})(?:[/?#]|$)/))
 				.find(Boolean)
 			if (!date) throw new Error('Missing diary date')
-			const [, year, month, day] = date
-			const counts = data[year] ??= {}
-			const key = Number(month) + '/' + Number(day)
-			counts[key] = (counts[key] ?? 0) + 1
+			countWatch(data, date[1], date[2], date[3])
 		}
 
 		const next = $('.paginate-nextprev a.next, a[rel="next"]').attr('href')
@@ -43,7 +71,7 @@ async function readDiary(user) {
 			throw new Error('Unexpected diary pagination')
 		}
 	}
-	return data
+	return { data }
 }
 
 module.exports = async function handler(req, res) {
@@ -56,9 +84,10 @@ module.exports = async function handler(req, res) {
 	}
 	if (!user || !/^[\w-]+$/.test(user)) return send(400, { error: 'Invalid username' })
 	try {
-		const data = await readDiary(user)
-		if (!data) return send(404, { error: 'User or diary not found' })
-		send(200, { data })
+		const result = await readDiary(user)
+		if (!result) return send(404, { error: 'User or diary not found' })
+		res.setHeader('Vercel-CDN-Cache-Control', 's-maxage=300')
+		send(200, result)
 	} catch (error) {
 		console.error('Diary lookup failed:', error.message)
 		send(502, { error: 'Could not read Letterboxd diary' })
