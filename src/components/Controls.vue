@@ -29,7 +29,7 @@
 </template>
 
 <script setup lang="ts">
-	import { ref } from 'vue'
+	import { ref, watch } from 'vue'
 	import { useUserStore } from '../store/user'
 
 	defineProps<{ year: number, lowestYear: number }>()
@@ -38,7 +38,9 @@
 		(event: 'lookup', value: string): void
 	}>()
 	const currentYear = new Date().getFullYear()
-	const name = ref(useUserStore().username)
+	const user = useUserStore()
+	const name = ref(user.username)
+	watch(() => user.username, value => { name.value = value })
 </script>
 
 <style scoped>
@@ -145,7 +147,7 @@
 		user-select: none;
 	}
 
-	@media screen and (max-width: 445px)
+	@media screen and (max-width: 600px)
 	{
 		fieldset
 		{
@@ -153,7 +155,6 @@
 		}
 		button[type="submit"] {
 			width: 100%;
-			margin-bottom: 60px;
 		}
 
 		fieldset *
