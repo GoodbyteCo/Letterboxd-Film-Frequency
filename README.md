@@ -15,13 +15,36 @@ fetched by username.
 
 Film Frequency reads only `diary.csv` from the export and counts each **Watched Date**,
 including rewatches. You can also choose `diary.csv` directly. The file stays in
-your browser. Clearing the diary or reloading the page removes the imported graph.
+your browser. By default, clearing the diary or reloading the page removes the imported graph.
+
+### Optional automatic updates
+
+After importing a fresh export, confirm your username and choose **Save & auto-update**.
+The app suggests a username from a standard export filename or the last lookup.
+One diary is stored in IndexedDB on this browser for this site. The saved record
+contains the username, daily counts, recent feed IDs and dates, and the last check
+time. **Forget saved diary** removes it. The ZIP and CSV are never uploaded or saved.
+
+Opening the home page restores the graph and checks the public Letterboxd RSS feed.
+The app also checks when you return to a tab after five minutes since the last check,
+or when you choose **Check now**. A shared profile URL still opens the requested
+public profile. You can switch back with **Open saved diary**.
+
+The first check verifies that every recent feed date fits the imported counts.
+Later checks match viewing IDs in publication order, so a newly logged rewatch
+can count on an older date. The feed only covers recent activity. If it stops
+overlapping, reimport a fresh ZIP and replace the saved diary. Changes outside
+the feed, including older edits and deletions, require a fresh export as well.
+A failed check leaves the last saved graph in place.
 
 ### Operational notes
 
 The Vue app and Vercel diary handler share a Node.js development server.
 Use Node.js 24 and run `npm ci`, then `npm run dev`.
 The handler at `/api?user=USERNAME` needs HTTPS access to letterboxd.com.
+The update endpoint `/api?user=USERNAME&feed=1` reads only the public RSS feed
+and returns recent entry IDs and watch dates. No scheduled job or cloud database
+is needed.
 
 Run `npm test` for offline diary tests and `npm run build` for the production frontend.
 

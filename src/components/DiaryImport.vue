@@ -31,16 +31,17 @@
 					<small v-if="!imported">No need to unzip. You can also use diary.csv.</small>
 				</span>
 			</label>
-			<button v-if="imported" type="button" @click="emit('clear')">Clear diary</button>
+			<button v-if="imported" type="button" @click="emit('clear')">{{ saved ? 'Forget saved diary' : 'Clear diary' }}</button>
 		</div>
 		<p v-if="error" role="alert">{{ error }}</p>
+		<slot/>
 	</section>
 </template>
 
 <script setup lang="ts">
 	import { onMounted, onUnmounted, ref } from 'vue'
 
-	defineProps<{ imported: string, busy: boolean, error: string }>()
+	defineProps<{ imported: string, busy: boolean, error: string, saved: boolean }>()
 	const emit = defineEmits<{
 		(event: 'file', value: File): void
 		(event: 'clear'): void

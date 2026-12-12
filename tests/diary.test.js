@@ -127,3 +127,32 @@ test('a blocked year never substitutes recent RSS entries', async t => {
 	assert.equal((await request('sam', '2024')).statusCode, 403)
 	assert.equal(fetch.mock.callCount(), 1)
 })
+
+function rss(items, account = 'sam') {
+	return '<rss xmlns:letterboxd="https://letterboxd.com"><channel><link>https://letterboxd.com/' + account + '/</link>'
+		+ items.map(([guid, date]) => '<item><guid>' + guid + '</guid><title>Title</title>'
+			+ (date ? '<letterboxd:watchedDate>' + date + '</letterboxd:watchedDate>' : '') + '</item>').join('')
+		+ '</channel></rss>'
+}
+
+test('sync requests only the public RSS feed and returns dated viewing IDs in publication order', async t => {
+	const fetch = t.mock.method(global, 'fetch', async () => new Response(rss([
+		['letterboxd-review-3', '2026-12-01'], ['letterboxd-list-999'], ['letterboxd-watch-2', '2026-12-05']
+	])))
+	const res = await request('Sam&feed=1')
+	assert.equal(res.statusCode, 200)
+	assert.equal(fetch.mock.callCount(), 1)
+	assert.equal(fetch.mock.calls[0].arguments[0].pathname, '/Sam/rss/')
+	assert.deepEqual(res.body, { entries: [{ id: '3', date: '2026-12-01' }, { id: '2', date: '2026-12-05' }] })
+})
+
+test('sync rejects inconsistent requests, wrong profiles, ambiguous IDs and invalid dates', async t => {
+	const entry = ['letterboxd-watch-1', '2026-01-01']
+	const pages = [rss([entry], 'other'), rss([entry, entry]), rss([['unknown', '2026-01-01']]),
+		rss([['letterboxd-review-2', '2026-02-30']]), '<html>Challenge</html>']
+	const fetch = t.mock.method(global, 'fetch', async () => new Response(pages.shift()))
+	assert.equal((await request('sam&feed=1', '2026')).statusCode, 400)
+	assert.equal((await request('sam&feed=2')).statusCode, 400)
+	assert.equal(fetch.mock.callCount(), 0)
+	while (pages.length) assert.equal((await request('sam&feed=1')).statusCode, 502)
+})

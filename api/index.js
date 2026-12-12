@@ -12,7 +12,7 @@ function countWatch(data, year, month, day) {
 }
 
 // Letterboxd publishes a limited feed even when the diary HTML is unavailable.
-async function readFeed(user, signal) {
+async function readFeed(user, signal, forSync = false) {
 	const response = await fetch(new URL('/' + user + '/rss/', origin), {
 		signal,
 		headers: { Accept: 'application/rss+xml, application/xml, text/xml', 'User-Agent': userAgent }
@@ -21,11 +21,30 @@ async function readFeed(user, signal) {
 	if (!response.ok) throw new Error('Letterboxd feed returned ' + response.status)
 	const $ = load(await response.text(), { xml: true })
 	const data = {}
+	const entries = []
+	const seen = new Set()
+	if (forSync) {
+		const profile = $('channel > link').first().text().trim().toLowerCase()
+		if (profile !== origin + '/' + user.toLowerCase() + '/') throw new Error('Unexpected feed profile')
+	}
 	for (const entry of $('channel > item')) {
 		const date = $(entry).children('letterboxd\\:watchedDate').text()
 		const match = date.match(/^(\d{4})-(\d{2})-(\d{2})$/)
-		if (match) countWatch(data, match[1], match[2], match[3])
+		if (!date) continue // Lists and undated reviews are not watches.
+		if (!match || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date) {
+			throw new Error('Invalid feed date')
+		}
+		if (forSync) {
+			// Watching and reviewing the same entry can change the GUID prefix.
+			const id = $(entry).children('guid').text().match(/^letterboxd-(?:watch|review)-(\d+)$/)?.[1]
+			if (!id || seen.has(id)) throw new Error('Missing or duplicate viewing ID')
+			seen.add(id)
+			entries.push({ id, date })
+		} else {
+			countWatch(data, match[1], match[2], match[3])
+		}
 	}
+	if (forSync) return { entries }
 	if (!Object.keys(data).length) throw new Error('No dated watches in feed')
 	return { data, partial: true, source: 'rss' }
 }
@@ -115,6 +134,7 @@ module.exports = async function handler(req, res) {
 	const params = new URL(req.url, origin).searchParams
 	const user = params.get('user')
 	const year = params.get('year')
+	const feed = params.get('feed')
 	res.setHeader('Content-Type', 'application/json')
 	res.setHeader('Access-Control-Allow-Origin', '*')
 	function send(status, body) {
@@ -123,7 +143,15 @@ module.exports = async function handler(req, res) {
 	}
 	if (!user || !/^[\w-]+$/.test(user)) return send(400, { error: 'Invalid username' })
 	if (year !== null && !/^\d{4}$/.test(year)) return send(400, { error: 'Invalid diary year' })
+	if (feed !== null && (feed !== '1' || year !== null)) return send(400, { error: 'Invalid feed request' })
 	try {
+		// Check the public feed directly. A cached diary cannot identify new entries.
+		if (feed) {
+			const result = await readFeed(user, AbortSignal.timeout(12000), true)
+			if (!result) return send(404, { error: 'Feed not found' })
+			res.setHeader('Cache-Control', 'no-store')
+			return send(200, result)
+		}
 		const { result, hit } = process.env.VERCEL === '1'
 			? await cachedDiary(getCache({ namespace: 'filmfrequency-public-v1' }), user, year, readDiary)
 			: { result: await readDiary(user, year) }
