@@ -1,14 +1,21 @@
 <template>
-	<controls 
+	<controls
 		v-model:year="year"
 		@lookup="updateGraph"
 		:lowest-year="lowestYear"
 	/>
+	<div class="notice">
+		<span v-if="partial">Letterboxd only shared recent watches via RSS. </span>
+		<span v-if="imported">Showing your local diary. </span>
+		<label>
+			<input type="file" accept=".csv,text/csv" @change="importFile">
+			Import diary.csv
+		</label>
+		from your <a href="https://letterboxd.com/settings/data/" target="_blank" rel="noopener noreferrer">Letterboxd export</a>
+		for full history. Your file stays in this browser.
+	</div>
 	<status :message="statusMessage" :type="statusType"/>
-	<p v-if="partial" class="notice">
-		Only recent watches from Letterboxd’s RSS feed are shown. The full diary is unavailable.
-	</p>
-	<graph :year="year" :films="films"/>
+	<graph :year="year" :films="films" :partial="partial"/>
 	<goodbyte-footer/>
 </template>
 
@@ -25,22 +32,32 @@
 	const year = ref(new Date().getFullYear())
 	const lowestYear = ref(2011) // default to Letterboxd create date
 	const partial = ref(false)
+	const imported = ref(false)
 	const films = ref<Record<string, Record<string, number>>>({})
 	const statusMessage = ref('Enter your Letterboxd username to get data.')
 	const statusType = ref('') // 'error', 'info', or empty
 
 	let activeLookup: AbortController | undefined
-	const updateGraph = async (username: string) => {
+	function importFile(event: Event) {
+		const input = event.target as HTMLInputElement
+		const file = input.files?.[0]
+		input.value = ''
+		if (file) updateGraph('', file)
+	}
+
+	const updateGraph = async (username: string, file?: File) => {
 		activeLookup?.abort()
 		user.username = username.trim()
 		films.value = {}
 		partial.value = false
+		imported.value = false
 		lowestYear.value = 2011
 		year.value = new Date().getFullYear()
-		if (username.trim().length <= 0) {
+		const encoded = encodeURIComponent(user.username)
+		window.history.replaceState(null, '', encoded ? '?u=' + encoded : '/')
+		if (!encoded && !file) {
 			statusMessage.value = 'Enter your Letterboxd username to get data.'
 			statusType.value = ''
-			window.history.replaceState(null, "", '/') // clear url params
 			return
 		}
 
@@ -48,23 +65,30 @@
 		statusType.value = 'info'
 		activeLookup = new AbortController()
 		const { signal } = activeLookup
-		const encoded = encodeURIComponent(user.username)
-		window.history.replaceState(null, "", '?u=' + encoded)
 		try {
-			const res = await fetch('/api?user=' + encoded, { signal })
-			const json = await res.json()
-			if (signal.aborted) return
-			if (!res.ok) throw new Error(json.error)
-			films.value = json.data
-			partial.value = !!json.partial
-			const years = Object.keys(json.data).map(Number)
+			if (file) {
+				const { parseDiary } = await import('./utils/diary')
+				const csv = await file.text()
+				if (signal.aborted) return
+				films.value = parseDiary(csv)
+				imported.value = true
+			} else {
+				const res = await fetch('/api?user=' + encoded, { signal })
+				const json = await res.json()
+				if (signal.aborted) return
+				if (!res.ok) throw new Error(json.error)
+				films.value = json.data
+				partial.value = !!json.partial
+			}
+			const years = Object.keys(films.value).map(Number)
 			lowestYear.value = Math.min(year.value, ...years)
 			year.value = Math.min(year.value, Math.max(...years))
 			statusMessage.value = ''
 			statusType.value = ''
 		} catch (error) {
 			if (signal.aborted) return
-			statusMessage.value = error instanceof Error ? error.message : 'Diary lookup failed'
+			statusMessage.value = file ? 'Select diary.csv from your unzipped Letterboxd export.'
+				: error instanceof Error ? error.message : 'Diary lookup failed'
 			statusType.value = 'error'
 		}
 	}
@@ -96,7 +120,7 @@
 	{
 		background-color: #1d2229;
 		border: 1px solid rgba(173, 190, 208, 0.4);
-		color: rgba(173, 190, 208, 0.6);
+		color: var(--light);
 		padding: 5px 10px;
 		border-radius: 6px;
 		box-shadow:
@@ -128,7 +152,10 @@
 		text-shadow: none;
 	}
 
-	.notice { margin: 0 var(--space) 20px; line-height: 1.5; }
+	.notice { margin: 0 var(--space) 20px; line-height: 1.6; font-size: 0.9rem; }
+	.notice label, .notice a { color: var(--accent-5); text-decoration: underline; cursor: pointer; }
+	.notice label:focus-within { outline: 2px solid; }
+	.notice input { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
 
 	#app
 	{

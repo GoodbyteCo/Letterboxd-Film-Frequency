@@ -14,3 +14,11 @@ Use Node.js 24 and run `npm ci`, then `npm run dev`.
 The handler at `/api?user=USERNAME` needs HTTPS access to letterboxd.com.
 
 Run `npm test` for offline diary tests and `npm run build` for the production frontend.
+
+If Letterboxd declines a diary request with HTTP 403, the API uses the public RSS
+feed and returns `partial: true`. The graph labels these as recent watches.
+A missing feed entry does not mean that no films were watched on that date.
+
+For complete history, download your [Letterboxd export](https://letterboxd.com/settings/data/),
+unzip it and select **Import diary.csv**. Film Frequency counts the **Watched Date**
+column locally in the browser. The file is never sent to the server.

@@ -1,22 +1,23 @@
 <template>
 	<p class="summary" v-if="loaded">
-		<strong>{{ total }} {{ total === 1 ? 'film' : 'films' }} in {{ year }}</strong>
+		<strong>{{ total }} {{ partial ? 'recent ' : '' }}{{ total === 1 ? 'film' : 'films' }} in {{ year }}</strong>
 		<span>Less <i v-for="n in 6" :key="n" :style="{background: 'var(--accent-' + (n-1) + ')'}"></i> More</span>
 	</p>
-	<div>
+	<div ref="calendar">
 		<svg xmlns="http://www.w3.org/2000/svg" :viewBox="'0 -8 ' + (getWeekNumber(year, getDaysInTheYear(year)) * 6 + 5) + ' 49'" :aria-label="'Daily film counts for ' + year" class="graph">
 			<text v-for="(month, index) in months" :key="month" :x="monthX(index)" y="-2" font-size="4" fill="currentColor">{{ month }}</text>
 			<template v-if="loaded">
 				<a v-for="day in getDaysInTheYear(year)"
 					:key="day"
-					:href="getLink(year, day)"
+					:href="user.username ? getLink(year, day) : undefined"
+					:aria-label="dayLabel(day)"
 					target="_blank"
 					rel="noreferrer noopener"
 				>
 					<rect  
 						:transform="'translate('+((getWeekNumber(year, day)) * 6)+' '+(getWeekDay(year, day) * 6)+')'" 
 						:fill="'var(--accent-'+Math.ceil(filmsWatchedOn(year, day) / scale)+')'"
-						v-tippy="{ content: '<b>'+filmsWatchedOn(year, day)+' film'+(filmsWatchedOn(year, day) == 1 ? '' : 's')+'</b> watched on '+getDate(year, day).toLocaleDateString() }"
+						v-tippy="{ content: dayLabel(day) }"
 						width="5" height="5"
 					/>
 				</a>
@@ -41,18 +42,24 @@
 </template>
 
 <script setup lang="ts">
-	import { computed } from 'vue'
-	import { directive } from 'vue-tippy'
+	import { computed, ref, watch } from 'vue'
 	import { useUserStore } from '../store/user';
 	import { getDate, getWeekDay, getWeekNumber, getDaysInTheYear } from '../utils/date'
 
 	// Cant move to own file see: https://github.com/vuejs/vue-next/issues/4294
 	type GraphProps = {
 		year: number,
+		partial: boolean,
 		films: Record<string, Record<string, number>>,
 	}
 	const props = defineProps<GraphProps>()
 	const user = useUserStore()
+
+	const calendar = ref<HTMLDivElement>()
+	watch(() => props.films, () => {
+		const el = calendar.value
+		if (el) el.scrollLeft = props.partial ? el.scrollWidth : 0
+	}, { flush: 'post' })
 
 	const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 	const monthX = (month: number) => {
@@ -67,6 +74,13 @@
 	const filmsWatchedOn = (year: number, day: number) => {
 		const date = getDate(year, day)
 		return props.films[year]?.[(date.getMonth() + 1) + '/' + date.getDate()] ?? 0
+	}
+
+	const dayLabel = (day: number) => {
+		const count = filmsWatchedOn(props.year, day)
+		const date = getDate(props.year, day).toLocaleDateString()
+		if (props.partial && !count) return 'No feed entry for ' + date
+		return count + (count === 1 ? ' film' : ' films') + ' watched on ' + date
 	}
 
 	const getLink = (year: number, day:number) => {
