@@ -7,6 +7,7 @@
 	/>
 	<div class="notice">
 		<span v-if="rss">Only recent watches from Letterboxd’s RSS feed are available. </span>
+		<span v-else-if="partial && coverage">Loaded {{ coverage }} diary entries from Letterboxd. </span>
 		<span v-else-if="partial">Only part of this diary was available. </span>
 		<span v-if="imported">Showing your local diary. </span>
 		<label>
@@ -35,6 +36,7 @@
 	const lowestYear = ref(2011) // default to Letterboxd create date
 	const partial = ref(false)
 	const rss = ref(false)
+	const coverage = ref('')
 	const diaryYears = new Set<number>()
 	const partialYears = new Set<number>()
 	const imported = ref(false)
@@ -44,7 +46,10 @@
 
 	let activeLookup: AbortController | undefined
 	async function selectYear(selected: number) {
-		if (!Object.keys(films.value).length) return
+		if (!Object.keys(films.value).length) {
+			year.value = selected
+			return
+		}
 		activeLookup?.abort()
 		year.value = selected
 		statusMessage.value = ''
@@ -86,6 +91,7 @@
 		films.value = {}
 		partial.value = false
 		rss.value = false
+		coverage.value = ''
 		diaryYears.clear()
 		partialYears.clear()
 		imported.value = false
@@ -119,13 +125,15 @@
 				partial.value = !!json.partial
 				rss.value = json.source === 'rss'
 				if (json.partial) {
+					if (json.total > json.loaded) coverage.value = json.loaded + ' of ' + json.total
 					for (const key of Object.keys(json.data)) partialYears.add(Number(key))
 					for (const choice of json.years ?? []) diaryYears.add(choice)
 				}
 			}
 			const years = Object.keys(films.value).map(Number)
-			lowestYear.value = Math.min(year.value, ...years, ...diaryYears)
-			year.value = Math.min(year.value, Math.max(...years))
+			const currentYear = new Date().getFullYear()
+			lowestYear.value = Math.min(currentYear, ...years, ...diaryYears)
+			year.value = Math.min(currentYear, Math.max(...years))
 			statusMessage.value = ''
 			statusType.value = ''
 		} catch (error) {
