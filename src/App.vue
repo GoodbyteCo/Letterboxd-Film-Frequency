@@ -5,6 +5,9 @@
 		:lowest-year="lowestYear"
 	/>
 	<status :message="statusMessage" :type="statusType"/>
+	<p v-if="partial" class="notice">
+		Only recent watches from Letterboxd’s RSS feed are shown. The full diary is unavailable.
+	</p>
 	<graph :year="year" :films="films"/>
 	<goodbyte-footer/>
 </template>
@@ -21,6 +24,7 @@
 	const user = useUserStore()
 	const year = ref(new Date().getFullYear())
 	const lowestYear = ref(2011) // default to Letterboxd create date
+	const partial = ref(false)
 	const films = ref<Record<string, Record<string, number>>>({})
 	const statusMessage = ref('Enter your Letterboxd username to get data.')
 	const statusType = ref('') // 'error', 'info', or empty
@@ -30,6 +34,7 @@
 		activeLookup?.abort()
 		user.username = username.trim()
 		films.value = {}
+		partial.value = false
 		lowestYear.value = 2011
 		year.value = new Date().getFullYear()
 		if (username.trim().length <= 0) {
@@ -51,6 +56,7 @@
 			if (signal.aborted) return
 			if (!res.ok) throw new Error(json.error)
 			films.value = json.data
+			partial.value = !!json.partial
 			const years = Object.keys(json.data).map(Number)
 			lowestYear.value = Math.min(year.value, ...years)
 			year.value = Math.min(year.value, Math.max(...years))
@@ -121,6 +127,8 @@
 		color: var(--dark);
 		text-shadow: none;
 	}
+
+	.notice { margin: 0 var(--space) 20px; line-height: 1.5; }
 
 	#app
 	{
