@@ -1,29 +1,33 @@
 <template>
 	<controls
+		:key="imported"
 		:year="year"
 		@update:year="selectYear"
 		@lookup="updateGraph"
 		:lowest-year="lowestYear"
 	/>
-	<div class="notice">
-		<span v-if="rss">Only recent watches from Letterboxd’s RSS feed are available. </span>
-		<span v-else-if="partial && coverage">Loaded {{ coverage }} diary entries from Letterboxd. </span>
-		<span v-else-if="partial">Only part of this diary was available. </span>
-		<span v-if="imported">Showing your local diary. </span>
-		<label>
-			<input type="file" accept=".csv,text/csv" @change="importFile">
-			Import diary.csv
-		</label>
-		from your <a href="https://letterboxd.com/settings/data/" target="_blank" rel="noopener noreferrer">Letterboxd export</a>
-		for full history. Your file stays in this browser.
+	<p v-if="rss || partial" class="notice" role="status">
+		<span v-if="rss">Only recent watches from Letterboxd’s RSS feed are available.</span>
+		<span v-else-if="coverage">Loaded {{ coverage }} diary entries from Letterboxd.</span>
+		<span v-else>Only part of this diary was available.</span>
+	</p>
+	<diary-import
+		:imported="imported"
+		:busy="!!pendingFile"
+		:error="importError"
+		@file="importFile"
+		@clear="updateGraph('')"
+	/>
+	<div class="calendar">
+		<status :message="statusMessage" :type="statusType"/>
+		<graph :year="year" :films="statusMessage ? {} : films" :partial="partial"/>
 	</div>
-	<status :message="statusMessage" :type="statusType"/>
-	<graph :year="year" :films="statusMessage ? {} : films" :partial="partial"/>
 	<goodbyte-footer/>
 </template>
 
 <script setup lang="ts">
-	import { ref } from 'vue'
+	import { ref, shallowRef } from 'vue'
+	import DiaryImport from './components/DiaryImport.vue'
 	import Controls from './components/Controls.vue'
 	import Status from './components/Status.vue'
 	import Graph from './components/Graph.vue'
@@ -40,9 +44,12 @@
 	const coverage = ref('')
 	const diaryYears = new Set<number>()
 	const partialYears = new Set<number>()
-	const imported = ref(false)
+	const imported = ref('')
+	const pendingFile = shallowRef<File>()
+	const importError = ref('')
 	const films = ref<Record<string, Record<string, number>>>({})
-	const statusMessage = ref('Enter a Letterboxd username or profile link.')
+	const prompt = 'Enter a username or drop your ZIP here.'
+	const statusMessage = ref(prompt)
 	const statusType = ref('') // 'error', 'info', or empty
 
 	let activeLookup: AbortController | undefined
@@ -74,20 +81,15 @@
 			statusMessage.value = ''
 		} catch {
 			if (signal.aborted) return
-			statusMessage.value = 'Letterboxd didn’t return this year. Import diary.csv to see it.'
+			statusMessage.value = 'Letterboxd didn’t return this year. Import your Letterboxd ZIP to see it.'
 			statusType.value = 'error'
 		}
 	}
 
-	function importFile(event: Event) {
-		const input = event.target as HTMLInputElement
-		const file = input.files?.[0]
-		input.value = ''
-		if (file) updateGraph('', file)
-	}
-
-	const updateGraph = async (username: string, file?: File) => {
+	function resetGraph(username: string) {
 		activeLookup?.abort()
+		pendingFile.value = undefined
+		importError.value = ''
 		user.username = usernameFromInput(username)
 		films.value = {}
 		partial.value = false
@@ -95,13 +97,50 @@
 		coverage.value = ''
 		diaryYears.clear()
 		partialYears.clear()
-		imported.value = false
+		imported.value = ''
 		lowestYear.value = 2011
 		year.value = new Date().getFullYear()
-		const encoded = encodeURIComponent(user.username)
-		window.history.replaceState(null, '', encoded ? '?u=' + encoded : '/')
-		if (!encoded && !file) {
-			statusMessage.value = 'Enter a Letterboxd username or profile link.'
+		window.history.replaceState(null, '', user.username ? '?u=' + encodeURIComponent(user.username) : '/')
+	}
+
+	function showGraph(data: Record<string, Record<string, number>>) {
+		films.value = data
+		const years = Object.keys(data).map(Number)
+		const currentYear = new Date().getFullYear()
+		lowestYear.value = Math.min(currentYear, ...years, ...diaryYears)
+		year.value = Math.min(currentYear, Math.max(...years))
+		statusMessage.value = ''
+		statusType.value = ''
+	}
+
+	async function importFile(file: File) {
+		// Keep the current graph until a valid diary is ready to replace it.
+		pendingFile.value = file
+		importError.value = ''
+		let diary: typeof import('./utils/diary') | undefined
+		try {
+			diary = await import('./utils/diary')
+			if (pendingFile.value !== file) return
+			const data = await diary.readExport(file)
+			if (pendingFile.value !== file) return
+			resetGraph('')
+			showGraph(data)
+			const count = Object.values(data).reduce((total, days) =>
+				total + Object.values(days).reduce((sum, n) => sum + n, 0), 0)
+			imported.value = count.toLocaleString() + (count === 1 ? ' watch' : ' watches') + ' imported'
+		} catch (error) {
+			if (pendingFile.value !== file) return
+			pendingFile.value = undefined
+			importError.value = diary && error instanceof diary.ImportError
+				? error.message
+				: 'Couldn’t read your file. Try the Letterboxd ZIP or diary.csv.'
+		}
+	}
+
+	async function updateGraph(username: string) {
+		resetGraph(username)
+		if (!user.username) {
+			statusMessage.value = username.trim() ? 'Enter a valid Letterboxd username or profile link.' : prompt
 			statusType.value = username.trim() ? 'error' : ''
 			return
 		}
@@ -111,36 +150,21 @@
 		activeLookup = new AbortController()
 		const { signal } = activeLookup
 		try {
-			if (file) {
-				const { parseDiary } = await import('./utils/diary')
-				const csv = await file.text()
-				if (signal.aborted) return
-				films.value = parseDiary(csv)
-				imported.value = true
-			} else {
-				const res = await fetch('/api?user=' + encoded, { signal })
-				const json = await res.json()
-				if (signal.aborted) return
-				if (!res.ok) throw new Error(json.error)
-				films.value = json.data
-				partial.value = !!json.partial
-				rss.value = json.source === 'rss'
-				if (json.partial) {
-					if (json.total > json.loaded) coverage.value = json.loaded + ' of ' + json.total
-					for (const key of Object.keys(json.data)) partialYears.add(Number(key))
-					for (const choice of json.years ?? []) diaryYears.add(choice)
-				}
+			const res = await fetch('/api?user=' + encodeURIComponent(user.username), { signal })
+			const json = await res.json()
+			if (signal.aborted) return
+			if (!res.ok) throw new Error(json.error)
+			partial.value = !!json.partial
+			rss.value = json.source === 'rss'
+			if (json.partial) {
+				if (json.total > json.loaded) coverage.value = json.loaded + ' of ' + json.total
+				for (const key of Object.keys(json.data)) partialYears.add(Number(key))
+				for (const choice of json.years ?? []) diaryYears.add(choice)
 			}
-			const years = Object.keys(films.value).map(Number)
-			const currentYear = new Date().getFullYear()
-			lowestYear.value = Math.min(currentYear, ...years, ...diaryYears)
-			year.value = Math.min(currentYear, Math.max(...years))
-			statusMessage.value = ''
-			statusType.value = ''
+			showGraph(json.data)
 		} catch (error) {
 			if (signal.aborted) return
-			statusMessage.value = file ? 'Select diary.csv from your unzipped Letterboxd export.'
-				: error instanceof Error ? error.message : 'Diary lookup failed'
+			statusMessage.value = error instanceof Error ? error.message : 'Diary lookup failed'
 			statusType.value = 'error'
 		}
 	}
@@ -204,14 +228,22 @@
 		text-shadow: none;
 	}
 
+	.calendar { position: relative; }
 	.notice { margin: 0 var(--space) 20px; line-height: 1.6; font-size: 0.9rem; }
-	.notice label, .notice a { color: var(--accent-5); text-decoration: underline; cursor: pointer; }
-	.notice label:focus-within { outline: 2px solid; }
-	.notice input { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
 
 	#app
 	{
 		max-width: 1000px;
-		margin: calc(2 * var(--space)) auto;
+		margin: 0 auto;
+		display: flex;
+		flex-direction: column;
+		box-sizing: border-box;
+		min-height: 100vh;
+		padding-top: calc(2 * var(--space));
+	}
+
+	@media (max-width: 600px) {
+		:root { --space: 18px; }
+		#app { padding-top: var(--space); }
 	}
 </style>

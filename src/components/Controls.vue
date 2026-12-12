@@ -66,13 +66,14 @@
 	.username
 	{
 		flex-grow: 1;
+		min-width: 0;
 	}
 
 	label
 	{
 		display: block;
 		margin: 10px;
-		opacity: 0.4;
+		opacity: 0.8;
 
 		font-size: 0.8rem;
 		text-transform: uppercase;
@@ -159,10 +160,6 @@
 			width: 100%;
 		}
 
-		fieldset *
-		{
-			width: 100%;
-			max-width: none;
-		}
+		fieldset > div { width: 100%; }
 	}
 </style>

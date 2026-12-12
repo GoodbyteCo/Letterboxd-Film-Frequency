@@ -14,8 +14,7 @@
 	{
 		padding: calc(2 * var(--space)) var(--space);
 		opacity: 0.4;
-		position: fixed;
-		bottom: 0;
+		margin-top: auto;
 	}
 
 	p
@@ -33,14 +32,4 @@
 		background-repeat: no-repeat;
 		text-shadow: 1px 1px var(--dark), -1px 1px var(--dark);
 	}
-
-	@media screen and (max-height: 430px)
-	{
-		footer
-		{
-			position: relative;
-			padding-bottom: 0;
-		}
-	}
 </style>
-

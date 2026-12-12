@@ -19,3 +19,46 @@ export function parseDiary(csv: string) {
 	}
 	return data
 }
+
+const maxDiarySize = 16 * 1024 * 1024
+const maxArchiveSize = 100 * 1024 * 1024
+
+export class ImportError extends Error {}
+
+export async function readExport(file: File) {
+	let csv: string
+	if (/\.zip$/i.test(file.name)) {
+		if (file.size > maxArchiveSize) throw new ImportError('This ZIP is over 100 MB. Unzip it and choose diary.csv instead.')
+		const { unzipSync } = await import('fflate')
+		const bytes = new Uint8Array(await file.arrayBuffer())
+		let found = false
+		try {
+			const files = unzipSync(bytes, {
+				filter({ name, originalSize, size }) {
+					// Skip reviews, profile data and custom lists, including lists/diary.csv.
+					if (!/^(?:[^/\\]+\/)?diary\.csv$/i.test(name) || /^(?:lists|__MACOSX|\.{1,2})\//i.test(name)) return false
+					if (found) throw new ImportError('This ZIP has several diaries. Choose a single diary.csv instead.')
+					if (originalSize > maxDiarySize || size > maxDiarySize) throw new ImportError('The diary exceeds the 16 MB limit.')
+					found = true
+					return true
+				}
+			})
+			if (!found) throw new ImportError('No diary.csv found. Choose the original Letterboxd ZIP or diary.csv.')
+			csv = new TextDecoder().decode(Object.values(files)[0])
+		} catch (error) {
+			if (error instanceof ImportError) throw error
+			throw new ImportError('Couldn’t open this ZIP. Download it again or choose diary.csv.')
+		}
+	} else if (/\.csv$/i.test(file.name)) {
+		if (file.size > maxDiarySize) throw new ImportError('The diary exceeds the 16 MB limit.')
+		csv = await file.text()
+	} else {
+		throw new ImportError('Choose the Letterboxd ZIP or diary.csv.')
+	}
+
+	try {
+		return parseDiary(csv)
+	} catch {
+		throw new ImportError('No usable watch dates found. Choose diary.csv from your Letterboxd export.')
+	}
+}

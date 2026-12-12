@@ -22,9 +22,7 @@
 		pointer-events: none;
 
 		padding: 0 var(--space);
-		height: 12vw;
-		min-height: 95px;
-		max-height: 120px;
+		height: max(110px, calc(min(100vw, 1000px) * 0.15));
 	}
 
 	p
