@@ -1,7 +1,7 @@
 const { load } = require('cheerio')
 const origin = 'https://letterboxd.com'
 
-const userAgent = 'FilmFrequency/1.0 (+https://filmfrequency.com)'
+const userAgent = 'FilmFrequency (+https://filmfrequency.com)'
 
 function countWatch(data, year, month, day) {
 	const counts = data[year] ??= {}
@@ -28,22 +28,38 @@ async function readFeed(user, signal) {
 	return { data, partial: true }
 }
 
+// Use the ordinary public Diary tab, just as Watchlist Picker uses the public
+// watchlist. Only the page number comes from Letterboxd, never the fetch target.
+function nextPage($, base, page) {
+	const next = $('.paginate-nextprev a.next, a[rel="next"]').attr('href')
+	if (!next) {
+		const last = Number($('.paginate-page a').last().text().trim())
+		return Number.isSafeInteger(last) && last > page ? page + 1 : null
+	}
+	const link = new URL(next, base)
+	const match = link.pathname.match(/^\/([\w-]+)\/(?:diary(?:\/films)?|films\/diary)\/page\/(\d+)\/?$/i)
+	if (link.origin !== origin || !match || match[1].toLowerCase() !== base.pathname.split('/')[1].toLowerCase()
+		|| Number(match[2]) !== page + 1) {
+		throw new Error('Unexpected diary pagination')
+	}
+	return page + 1
+}
+
 async function readDiary(user) {
-	const base = new URL('/' + user + '/diary/films/', origin)
+	const base = new URL('/' + user + '/diary/', origin)
 	const signal = AbortSignal.timeout(50000)
 	const data = {}
-	let url = base
-	const visited = new Set()
-	while (url) {
-		if (visited.has(url.pathname)) throw new Error('Repeated diary page')
-		visited.add(url.pathname)
+	const viewings = new Set()
+	let page = 1
+	while (page) {
+		const url = page === 1 ? base : new URL('page/' + page + '/', base)
 		const response = await fetch(url, {
 			signal,
 			headers: { Accept: 'text/html', 'User-Agent': userAgent }
 		})
 		if (url === base && response.status === 404) return null
 		if (response.status === 403) {
-			console.warn('Letterboxd diary unavailable', response.status, response.headers.get('cf-mitigated') || '')
+			console.warn('Letterboxd diary unavailable', { page, status: response.status, mitigation: response.headers.get('cf-mitigated') })
 			return readFeed(user, signal)
 		}
 		if (!response.ok) throw new Error('Letterboxd returned ' + response.status)
@@ -56,7 +72,14 @@ async function readDiary(user) {
 		}
 
 		// Count rows rather than links. A row can link to the same date twice.
+		const current = $('.paginate-current').first().text().trim()
+		if (current && Number(current) !== page) throw new Error('Wrong diary page')
 		for (const row of rows) {
+			const id = $(row).attr('data-viewing-id')
+			if (id && viewings.has(id)) throw new Error('Repeated diary entry')
+			if (id) viewings.add(id)
+			const production = $(row).attr('data-production-uid')
+			if (production && !production.startsWith('film:')) continue
 			const date = $(row).find('a[href*="/for/"]').toArray()
 				.map(a => $(a).attr('href').match(/\/for\/(\d{4})\/(\d{1,2})\/(\d{1,2})(?:[/?#]|$)/))
 				.find(Boolean)
@@ -64,13 +87,9 @@ async function readDiary(user) {
 			countWatch(data, date[1], date[2], date[3])
 		}
 
-		const next = $('.paginate-nextprev a.next, a[rel="next"]').attr('href')
-		if (!next) break
-		url = new URL(next, url)
-		if (url.origin !== origin || !new RegExp('^/' + user + '/(diary/films|films/diary)/page/[0-9]+/?$', 'i').test(url.pathname)) {
-			throw new Error('Unexpected diary pagination')
-		}
+		page = nextPage($, base, page)
 	}
+	if (!Object.keys(data).length) return null
 	return { data }
 }
 
