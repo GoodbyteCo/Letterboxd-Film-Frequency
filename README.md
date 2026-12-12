@@ -15,9 +15,12 @@ The handler at `/api?user=USERNAME` needs HTTPS access to letterboxd.com.
 
 Run `npm test` for offline diary tests and `npm run build` for the production frontend.
 
-If Letterboxd declines a diary request with HTTP 403, the API uses the public RSS
-feed and returns `partial: true`. The graph labels these as recent watches.
-A missing feed entry does not mean that no films were watched on that date.
+The scraper starts at the public Diary tab and follows its Older links. If
+Letterboxd returns HTTP 403 on a later page, the graph retains the watches
+already read. Selecting an unloaded year requests its public Diary Year page
+at `/api?user=USERNAME&year=YYYY`. If the first page is unavailable with HTTP
+403, the app uses the public RSS feed instead. Both partial results are labeled.
+An empty square in a partial graph does not mean no films were watched.
 
 For complete history, download your [Letterboxd export](https://letterboxd.com/settings/data/),
 unzip it and select **Import diary.csv**. Film Frequency counts the **Watched Date**

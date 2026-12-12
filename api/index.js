@@ -25,26 +25,28 @@ async function readFeed(user, signal) {
 		if (match) countWatch(data, match[1], match[2], match[3])
 	}
 	if (!Object.keys(data).length) throw new Error('No dated watches in feed')
-	return { data, partial: true }
+	return { data, partial: true, source: 'rss' }
 }
 
 // The public /diary/ tab links to /diary/films/page/2/ for older entries.
 // Follow the site's own pagination, restricted to this user's next diary page.
-function nextPage($, url, user, page) {
+function nextPage($, url, user, page, year) {
 	const next = $('.paginate-nextprev a.next, a[rel="next"]').attr('href')
 		?? $('.paginate-page a').filter((_, a) => Number($(a).text()) === page + 1).attr('href')
 	if (!next) return null
 	const link = new URL(next, url)
-	const match = link.pathname.match(/^\/([\w-]+)\/(?:diary(?:\/films)?|films\/diary)\/page\/(\d+)\/?$/i)
+	const match = link.pathname.match(/^\/([\w-]+)\/(?:diary(?:\/films)?|films\/diary)\/(?:for\/(\d{4})\/)?page\/(\d+)\/?$/i)
 	if (link.origin !== origin || !match || match[1].toLowerCase() !== user.toLowerCase()
-		|| Number(match[2]) !== page + 1) {
+		|| (match[2] ?? null) !== year || Number(match[3]) !== page + 1) {
 		throw new Error('Unexpected diary pagination')
 	}
 	return new URL(link.pathname, origin)
 }
 
-async function readDiary(user) {
+async function readDiary(user, year) {
 	let url = new URL('/' + user + '/diary/', origin)
+	if (year) url = new URL('films/for/' + year + '/', url)
+	const years = new Set()
 	const signal = AbortSignal.timeout(50000)
 	const data = {}
 	const viewings = new Set()
@@ -57,11 +59,19 @@ async function readDiary(user) {
 		if (page === 1 && response.status === 404) return null
 		if (response.status === 403) {
 			console.warn('Letterboxd diary unavailable', { page, status: response.status, mitigation: response.headers.get('cf-mitigated') })
+			if (Object.keys(data).length) return { data, partial: true, years: [...years] }
+			if (year) throw new Error('Diary year unavailable')
 			return readFeed(user, signal)
 		}
 		if (!response.ok) throw new Error('Letterboxd returned ' + response.status)
 
 		const $ = load(await response.text())
+		if (page === 1 && !year) {
+			for (const link of $('.smenu-menu a[href*="/for/"]')) {
+				const match = $(link).attr('href').match(/\/for\/(\d{4})\/$/)
+				if (match) years.add(Number(match[1]))
+			}
+		}
 		const rows = $('tr.diary-entry-row, #diary-table tbody tr, table.diary-table tbody tr')
 		if (!rows.length) {
 			if (page === 1 && $('.empty-text, .no-results').length) return null
@@ -80,11 +90,11 @@ async function readDiary(user) {
 			const date = $(row).find('a[href*="/for/"]').toArray()
 				.map(a => $(a).attr('href').match(/\/for\/(\d{4})\/(\d{1,2})\/(\d{1,2})(?:[/?#]|$)/))
 				.find(Boolean)
-			if (!date) throw new Error('Missing diary date')
+			if (!date || (year && date[1] !== year)) throw new Error('Unexpected diary date')
 			countWatch(data, date[1], date[2], date[3])
 		}
 
-		url = nextPage($, url, user, page)
+		url = nextPage($, url, user, page, year)
 		page++
 	}
 	if (!Object.keys(data).length) return null
@@ -92,7 +102,9 @@ async function readDiary(user) {
 }
 
 module.exports = async function handler(req, res) {
-	const user = new URL(req.url, origin).searchParams.get('user')
+	const params = new URL(req.url, origin).searchParams
+	const user = params.get('user')
+	const year = params.get('year')
 	res.setHeader('Content-Type', 'application/json')
 	res.setHeader('Access-Control-Allow-Origin', '*')
 	function send(status, body) {
@@ -100,8 +112,9 @@ module.exports = async function handler(req, res) {
 		res.end(JSON.stringify(body))
 	}
 	if (!user || !/^[\w-]+$/.test(user)) return send(400, { error: 'Invalid username' })
+	if (year !== null && !/^\d{4}$/.test(year)) return send(400, { error: 'Invalid diary year' })
 	try {
-		const result = await readDiary(user)
+		const result = await readDiary(user, year)
 		if (!result) return send(404, { error: 'User or diary not found' })
 		res.setHeader('Vercel-CDN-Cache-Control', 's-maxage=300')
 		send(200, result)
