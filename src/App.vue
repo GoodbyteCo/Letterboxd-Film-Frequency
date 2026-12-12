@@ -1,6 +1,6 @@
 <template>
 	<controls
-		:key="imported"
+		:key="importNumber"
 		:year="year"
 		@update:year="selectYear"
 		@lookup="updateGraph"
@@ -11,13 +11,27 @@
 		<span v-else-if="coverage">Loaded {{ coverage }} diary entries from Letterboxd.</span>
 		<span v-else>Only part of this diary was available.</span>
 	</p>
+	<button v-if="saved && !viewingSaved" type="button" class="restore" @click="openSaved">
+		Open saved diary for @{{ saved.username }}
+	</button>
 	<diary-import
 		:imported="imported"
 		:busy="!!pendingFile"
 		:error="importError"
 		@file="importFile"
-		@clear="updateGraph('')"
-	/>
+		:saved="viewingSaved"
+		@clear="clearDiary"
+	>
+		<diary-sync v-if="imported"
+			:key="importNumber"
+			:suggestion="suggestion"
+			:saved="saved"
+			:active="viewingSaved"
+			:busy="checking"
+			:error="syncError"
+			@check="refreshDiary"
+		/>
+	</diary-import>
 	<div class="calendar">
 		<status :message="statusMessage" :type="statusType"/>
 		<graph :year="year" :films="statusMessage ? {} : films" :partial="partial"/>
@@ -26,7 +40,10 @@
 </template>
 
 <script setup lang="ts">
-	import { ref, shallowRef } from 'vue'
+	import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
+	import DiarySync from './components/DiarySync.vue'
+	import { useSavedDiary } from './utils/savedDiary'
+	import { exportUsername } from './utils/sync'
 	import DiaryImport from './components/DiaryImport.vue'
 	import Controls from './components/Controls.vue'
 	import Status from './components/Status.vue'
@@ -44,7 +61,16 @@
 	const coverage = ref('')
 	const diaryYears = new Set<number>()
 	const partialYears = new Set<number>()
-	const imported = ref('')
+	const { saved, viewingSaved, checking, syncError, loadSaved, leaveDiary, checkFeed, forgetDiary } = useSavedDiary()
+	const importNumber = ref(0)
+	const suggestion = ref('')
+	const localDiary = ref(false)
+	const imported = computed(() => {
+		if (!localDiary.value) return ''
+		const count = Object.values(films.value).reduce((total, days) =>
+			total + Object.values(days).reduce((sum, n) => sum + n, 0), 0)
+		return count.toLocaleString() + (count === 1 ? ' watch' : ' watches') + (viewingSaved.value ? ' saved' : ' imported')
+	})
 	const pendingFile = shallowRef<File>()
 	const importError = ref('')
 	const films = ref<Record<string, Record<string, number>>>({})
@@ -86,7 +112,10 @@
 		}
 	}
 
+	let navigated = false
 	function resetGraph(username: string) {
+		navigated = true
+		leaveDiary()
 		activeLookup?.abort()
 		pendingFile.value = undefined
 		importError.value = ''
@@ -97,7 +126,7 @@
 		coverage.value = ''
 		diaryYears.clear()
 		partialYears.clear()
-		imported.value = ''
+		localDiary.value = false
 		lowestYear.value = 2011
 		year.value = new Date().getFullYear()
 		window.history.replaceState(null, '', user.username ? '?u=' + encodeURIComponent(user.username) : '/')
@@ -123,11 +152,11 @@
 			if (pendingFile.value !== file) return
 			const data = await diary.readExport(file)
 			if (pendingFile.value !== file) return
+			suggestion.value = exportUsername(file.name) || user.username || saved.value?.username || ''
 			resetGraph('')
+			importNumber.value++
+			localDiary.value = true
 			showGraph(data)
-			const count = Object.values(data).reduce((total, days) =>
-				total + Object.values(days).reduce((sum, n) => sum + n, 0), 0)
-			imported.value = count.toLocaleString() + (count === 1 ? ' watch' : ' watches') + ' imported'
 		} catch (error) {
 			if (pendingFile.value !== file) return
 			pendingFile.value = undefined
@@ -169,8 +198,49 @@
 		}
 	}
 
+	async function refreshDiary(username: string) {
+		const selected = year.value
+		const data = await checkFeed(username, films.value)
+		if (!data) return
+		// Don't interrupt someone browsing an older year during a background check.
+		const keepYear = year.value !== selected || selected !== Math.max(...Object.keys(films.value).map(Number))
+		const current = year.value
+		showGraph(data)
+		if (keepYear && current >= lowestYear.value) year.value = current
+	}
+
+	function openSaved() {
+		if (!saved.value) return
+		resetGraph('')
+		importNumber.value++
+		localDiary.value = true
+		viewingSaved.value = true
+		showGraph(saved.value.data)
+		refreshDiary(saved.value.username)
+	}
+
+	async function clearDiary() {
+		if (viewingSaved.value && !await forgetDiary()) return
+		updateGraph('')
+	}
+
+	function onVisibilityChange() {
+		if (!document.hidden && viewingSaved.value && saved.value && Date.now() - saved.value.checkedAt >= 300000) {
+			refreshDiary(saved.value.username)
+		}
+	}
+
 	const initialUser = new URLSearchParams(window.location.search).get('u')
 	if (initialUser) updateGraph(initialUser)
+	onMounted(async () => {
+		document.addEventListener('visibilitychange', onVisibilityChange)
+		await loadSaved()
+		if (!navigated && !pendingFile.value && saved.value) openSaved()
+	})
+	onUnmounted(() => {
+		document.removeEventListener('visibilitychange', onVisibilityChange)
+		leaveDiary()
+	})
 </script>
 
 <style>
@@ -228,6 +298,17 @@
 		text-shadow: none;
 	}
 
+	.restore {
+		margin: 0 var(--space) 18px;
+		padding: 0;
+		align-self: flex-start;
+		color: var(--accent-5);
+		background: none;
+		border: 0;
+		font: inherit;
+		text-decoration: underline;
+		cursor: pointer;
+	}
 	.calendar { position: relative; }
 	.notice { margin: 0 var(--space) 20px; line-height: 1.6; font-size: 0.9rem; }
 
