@@ -28,7 +28,9 @@ export function useSavedDiary() {
 	}
 
 	async function checkFeed(input: string, counts: Counts) {
-		if (checking.value) return
+		if (checking.value) {
+			return
+		}
 		const username = usernameFromInput(input).toLowerCase()
 		if (!username) {
 			syncError.value = 'Enter your Letterboxd username to turn on updates.'
@@ -43,10 +45,16 @@ export function useSavedDiary() {
 		let saving = false
 		try {
 			const res = await fetch('/api?' + new URLSearchParams({ user: username, feed: '1' }), { signal })
-			if (res.status === 404) throw new SyncError('No public feed found. Check the Letterboxd username.')
-			if (!res.ok) throw new Error()
+			if (res.status === 404) {
+				throw new SyncError('No public feed found. Check the Letterboxd username.')
+			}
+			if (!res.ok) {
+				throw new Error()
+			}
 			const { entries } = await res.json()
-			if (signal.aborted) return
+			if (signal.aborted) {
+				return
+			}
 			const data = syncDiary(toRaw(counts), entries, previous?.entries)
 			const next: SavedDiary = { username, data, entries, checkedAt: Date.now() }
 			saving = true
@@ -57,17 +65,23 @@ export function useSavedDiary() {
 				}
 				return next
 			})
-			if (signal.aborted) return
+			if (signal.aborted) {
+				return
+			}
 			saved.value = next
 			viewingSaved.value = true
 			return data
 		} catch (error) {
-			if (signal.aborted) return
+			if (signal.aborted) {
+				return
+			}
 			syncError.value = error instanceof SyncError ? error.message
 				: saving ? 'Couldn’t save this diary. Check your browser’s storage settings.'
 				: 'Letterboxd’s feed is unavailable. Your graph is unchanged. Try again later.'
 		} finally {
-			if (!signal.aborted) checking.value = false
+			if (!signal.aborted) {
+				checking.value = false
+			}
 		}
 	}
 

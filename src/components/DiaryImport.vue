@@ -72,24 +72,32 @@
 		const input = event.target as HTMLInputElement
 		const file = input.files?.[0]
 		input.value = ''
-		if (file) emit('file', file)
+		if (file) {
+			emit('file', file)
+		}
 	}
 
 	// Accept files anywhere on the page without intercepting dragged links or text.
 	function dragOver(event: DragEvent) {
-		if (!event.dataTransfer?.types.includes('Files')) return
+		if (!event.dataTransfer?.types.includes('Files')) {
+			return
+		}
 		event.preventDefault()
 		dragging.value = true
 	}
 
 	function dragLeave(event: DragEvent) {
-		if (!event.relatedTarget) dragging.value = false
+		if (!event.relatedTarget) {
+			dragging.value = false
+		}
 	}
 
 	function drop(event: DragEvent) {
 		dragging.value = false
 		const file = event.dataTransfer?.files[0]
-		if (!file) return
+		if (!file) {
+			return
+		}
 		event.preventDefault()
 		emit('file', file)
 	}
