@@ -34,7 +34,7 @@
 			/>
 		</diary-import>
 		<div v-else class="calendar">
-			<status :message="statusMessage" :type="statusType" :announcement="announcement"/>
+			<status :message="statusMessage" :type="statusType" :announcement="spoken"/>
 			<graph :small="small" :year="year" :films="statusMessage ? {} : films" :partial="partial" :summary="summary"/>
 		</div>
 	</template>
@@ -42,7 +42,7 @@
 </template>
 
 <script setup lang="ts">
-	import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef } from 'vue'
+	import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 	import { filmCount } from './utils/calendar'
 	import DiarySync from './components/DiarySync.vue'
 	import { useSavedDiary } from './utils/savedDiary'
@@ -103,10 +103,8 @@
 		const total = Object.values(films.value[year.value] ?? {}).reduce((sum, count) => sum + count, 0)
 		return filmCount(total, partial.value) + ' in ' + year.value + (partial.value ? ' (partial)' : '')
 	})
+	const spoken = ref('')
 	const announcement = computed(() => {
-		if (importError.value) {
-			return ''
-		}
 		if (pendingFile.value) {
 			return 'Reading diary…'
 		}
@@ -115,6 +113,19 @@
 		}
 		return [imported.value, summary.value, notice.value].filter(Boolean).join('. ')
 	})
+	// Group rapid status changes so a short loading message cannot swallow the result.
+	watch([announcement, importError], ([message, error], previous, onCleanup) => {
+		spoken.value = ''
+		// A new import error has its own alert. Keep the previous graph quiet.
+		if (!message || (error && error !== previous?.[1])) {
+			return
+		}
+		const timer = window.setTimeout(() => {
+			// On narrow screens import moves focus to the heading, which reads the year itself.
+			spoken.value = document.activeElement?.id === 'results' ? imported.value : message
+		}, 250)
+		onCleanup(() => window.clearTimeout(timer))
+	}, { immediate: true })
 
 	let activeLookup: AbortController | undefined
 	async function selectYear(selected: number) {

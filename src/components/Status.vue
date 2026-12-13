@@ -1,5 +1,5 @@
 <template>
-	<p class="sr-only" role="status" aria-atomic="true">{{ spoken }}</p>
+	<p class="sr-only" role="status" aria-atomic="true">{{ announcement }}</p>
 	<div v-show="message.trim().length > 0" :class="{ prompt: !type }">
 		<p v-if="type === 'error'" id="lookup-error" role="alert" class="error">{{ message }}</p>
 		<p v-else :class="type">{{ message }}</p>
@@ -7,16 +7,7 @@
 </template>
 
 <script setup lang="ts">
-	import { ref, watch } from 'vue'
-
-	const props = defineProps<{ type: string, message: string, announcement: string }>()
-	const spoken = ref('')
-	// Orca can drop the final result if a fast import or key repeat queues two updates together.
-	watch(() => props.announcement, (message, previous, onCleanup) => {
-		spoken.value = ''
-		const timer = window.setTimeout(() => { spoken.value = message }, 250)
-		onCleanup(() => window.clearTimeout(timer))
-	}, { immediate: true })
+	defineProps<{ type: string, message: string, announcement: string }>()
 </script>
 
 <style scoped>

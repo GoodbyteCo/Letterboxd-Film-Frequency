@@ -46,7 +46,7 @@ Watched Date
 2024-02-29
 ```
 
-5. Expect “4 watches imported. 3 films in 2026”. March 7 has two films. March 8 has zero. A missing day in a partial diary says “No data”. Imported days have no public link.
+5. Expect “4 watches imported. 3 films in 2026” on desktop. In the narrow layout, the focused heading announces the year total and the status adds “4 watches imported”. March 7 has two films. March 8 has zero. A missing day in a partial diary says “No data”. Imported days have no public link.
 6. Select 2025 for zero films, then 2024. Open February and check that February 29 has one film. Clear the diary and verify focus returns to the username field.
 7. Use a fresh export that matches a public feed for the optional save check. Verify the storage description, save, run Check now and forget the test diary. Use a disposable browser profile to avoid replacing a personal diary.
 8. Repeat at 390 pixels. After import, focus should reach the annual heading above the picker. Check the month dialog, return focus and Tab order through to the import controls.
