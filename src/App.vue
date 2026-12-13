@@ -114,15 +114,16 @@
 		return [imported.value, summary.value, notice.value].filter(Boolean).join('. ')
 	})
 	// Group rapid status changes so a short loading message cannot swallow the result.
-	watch([announcement, importError], ([message, error], previous, onCleanup) => {
+	watch([announcement, pendingFile], ([message, file], previous, onCleanup) => {
 		spoken.value = ''
+		const finishedImport = previous?.[1] && !file
 		// A new import error has its own alert. Keep the previous graph quiet.
-		if (!message || (error && error !== previous?.[1])) {
+		if (!message || (finishedImport && importError.value)) {
 			return
 		}
 		const timer = window.setTimeout(() => {
 			// On narrow screens import moves focus to the heading, which reads the year itself.
-			spoken.value = document.activeElement?.id === 'results' ? imported.value : message
+			spoken.value = finishedImport && document.activeElement?.id === 'results' ? imported.value : message
 		}, 250)
 		onCleanup(() => window.clearTimeout(timer))
 	}, { immediate: true })
