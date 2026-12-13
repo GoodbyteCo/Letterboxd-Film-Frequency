@@ -30,6 +30,7 @@ untested. These results cover the paths below and do not certify WCAG conformanc
 | Import or correct an error | The picker label included the step number and instructions. Rapid changes could leave Orca saying only “Reading diary…”. | The picker names both accepted formats. Invalid files and usernames have associated messages. Rapid updates are grouped so Orca reports the final counts. |
 | Save or clear | Saving replaced the focused control. Clearing could leave focus on the page body. | Saving moves focus to Check now if the user stayed in the form. Refresh announces progress. Clear and Forget return focus to the username field. |
 | Track focus visually | The footer text measured 2.53 to 1 contrast. Focus on the hidden file input was hard to see. | Footer text uses the normal foreground color. Interactive controls and the visible file target show focus outlines. |
+| Read a narrow layout | During testing, a hidden announcement inherited the visible prompt’s width and caused horizontal scrolling. | The prompt styles only apply to visible messages. The browser tests compare the page width with the viewport. |
 
 ## Repeat the native check
 

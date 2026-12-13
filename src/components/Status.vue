@@ -1,6 +1,6 @@
 <template>
 	<p class="sr-only" role="status" aria-atomic="true">{{ announcement }}</p>
-	<div v-show="message.trim().length > 0" :class="{ prompt: !type }">
+	<div v-show="message.trim().length > 0" class="overlay" :class="{ prompt: !type }">
 		<p v-if="type === 'error'" id="lookup-error" role="alert" class="error">{{ message }}</p>
 		<p v-else :class="type">{{ message }}</p>
 	</div>
@@ -11,7 +11,7 @@
 </script>
 
 <style scoped>
-	div
+	.overlay
 	{
 		display: flex;
 		align-items: center;
@@ -25,7 +25,7 @@
 		height: max(110px, calc(min(100vw, 1000px) * 0.15));
 	}
 
-	div p
+	.overlay p
 	{
 		margin: 0 auto;
 		width: fit-content;
@@ -53,7 +53,7 @@
 	}
 	@media (max-width: 799px), (max-width: 960px) and (max-height: 540px) {
 		.prompt { display: none; }
-		div { position: static; height: auto; margin-bottom: var(--space); }
-		div p { max-width: none; line-height: 1.45; }
+		.overlay { position: static; height: auto; margin-bottom: var(--space); }
+		.overlay p { max-width: none; line-height: 1.45; }
 	}
 </style>
