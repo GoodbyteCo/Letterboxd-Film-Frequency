@@ -51,6 +51,10 @@ The update endpoint `/api?user=USERNAME&feed=1` reads only the public RSS feed
 and returns recent entry IDs and watch dates. No scheduled job or cloud database
 is needed.
 
+Run `npm run lint` to check JavaScript, TypeScript and Vue scripts. Use braces
+around every conditional branch and loop body, even for a single statement.
+GitHub Actions runs this check on pull requests and pushes to `main`.
+
 Run `npm test` for offline diary tests and `npm run build` for the production frontend.
 
 The scraper starts at the public Diary tab and follows its Older links. If
