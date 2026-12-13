@@ -7,6 +7,7 @@
 		"build": "vite build",
 		"lint": "eslint .",
 		"test": "node --test",
+		"test:a11y": "playwright test",
 		"preview": "node --use-env-proxy node_modules/vite/bin/vite.js preview"
 	},
 	"dependencies": {
@@ -20,6 +21,8 @@
 		"vue-tippy": "^6.1.0"
 	},
 	"devDependencies": {
+		"@axe-core/playwright": "^4.14.1",
+		"@playwright/test": "^1.66.0",
 		"@typescript-eslint/parser": "^8.75.0",
 		"@vitejs/plugin-vue": "^4.2.1",
 		"eslint": "^10.17.0",
