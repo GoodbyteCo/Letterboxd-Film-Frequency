@@ -3,46 +3,47 @@
 		:key="importNumber"
 		:year="year"
 		:local="localDiary"
+		:invalid="invalidUsername"
 		:has-diary="Object.keys(films).length > 0"
 		@update:year="selectYear"
 		@lookup="updateGraph"
 		:lowest-year="lowestYear"
 	/>
-	<p v-if="rss || partial" class="notice" role="status">
-		<span v-if="rss">Only recent watches from Letterboxd’s RSS feed are available.</span>
-		<span v-else-if="coverage">Loaded {{ coverage }} diary entries from Letterboxd.</span>
-		<span v-else>Only part of this diary was available.</span>
-	</p>
-	<button v-if="saved && !viewingSaved" type="button" class="restore" @click="openSaved">
+	<p v-if="notice" class="notice">{{ notice }}</p>
+	<button v-if="saved && !viewingSaved" type="button" class="restore" @click="openSaved(true)">
 		Open saved diary for @{{ saved.username }}
 	</button>
-	<diary-import
-		:imported="imported"
-		:busy="!!pendingFile"
-		:error="importError"
-		@file="importFile"
-		:saved="viewingSaved"
-		@clear="clearDiary"
-	>
-		<diary-sync v-if="imported"
-			:key="importNumber"
-			:suggestion="suggestion"
-			:saved="saved"
-			:active="viewingSaved"
-			:busy="checking"
-			:error="syncError"
-			@check="refreshDiary"
-		/>
-	</diary-import>
-	<div class="calendar">
-		<status :message="statusMessage" :type="statusType"/>
-		<graph :year="year" :films="statusMessage ? {} : films" :partial="partial"/>
-	</div>
+	<!-- Match the reading and tab order to the visual layout in every browser. -->
+	<template v-for="panel in small ? ['calendar', 'import'] : ['import', 'calendar']" :key="panel">
+		<diary-import v-if="panel === 'import'"
+			:imported="imported"
+			:busy="!!pendingFile"
+			:error="importError"
+			@file="importFile"
+			:saved="viewingSaved"
+			@clear="clearDiary"
+		>
+			<diary-sync v-if="imported"
+				:key="importNumber"
+				:suggestion="suggestion"
+				:saved="saved"
+				:active="viewingSaved"
+				:busy="checking"
+				:error="syncError"
+				@check="refreshDiary"
+			/>
+		</diary-import>
+		<div v-else class="calendar">
+			<status :message="statusMessage" :type="statusType" :announcement="announcement"/>
+			<graph :small="small" :year="year" :films="statusMessage ? {} : films" :partial="partial" :summary="summary"/>
+		</div>
+	</template>
 	<goodbyte-footer/>
 </template>
 
 <script setup lang="ts">
-	import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
+	import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef } from 'vue'
+	import { filmCount } from './utils/calendar'
 	import DiarySync from './components/DiarySync.vue'
 	import { useSavedDiary } from './utils/savedDiary'
 	import { exportUsername } from './utils/sync'
@@ -53,6 +54,12 @@
 	import GoodbyteFooter from './components/Footer.vue'
 	import { useUserStore } from './store/user'
 	import { usernameFromInput } from './utils/username'
+
+	const media = window.matchMedia('(max-width: 799px), (max-width: 960px) and (max-height: 540px)')
+	const small = ref(media.matches)
+	const resize = () => { small.value = media.matches }
+	media.addEventListener('change', resize)
+	onUnmounted(() => media.removeEventListener('change', resize))
 
 	// Data
 	const user = useUserStore()
@@ -81,6 +88,33 @@
 	const prompt = 'Enter a username or choose your Letterboxd ZIP.'
 	const statusMessage = ref(prompt)
 	const statusType = ref('') // 'error', 'info', or empty
+	const invalidUsername = ref(false)
+	const notice = computed(() => {
+		if (rss.value) {
+			return 'Only recent watches from Letterboxd’s RSS feed are available.'
+		}
+		if (!partial.value) {
+			return ''
+		}
+		return coverage.value ? 'Loaded ' + coverage.value + ' diary entries from Letterboxd.'
+			: 'Only part of this diary was available.'
+	})
+	const summary = computed(() => {
+		const total = Object.values(films.value[year.value] ?? {}).reduce((sum, count) => sum + count, 0)
+		return filmCount(total, partial.value) + ' in ' + year.value + (partial.value ? ' (partial)' : '')
+	})
+	const announcement = computed(() => {
+		if (importError.value) {
+			return ''
+		}
+		if (pendingFile.value) {
+			return 'Reading diary…'
+		}
+		if (statusMessage.value) {
+			return statusType.value === 'info' ? statusMessage.value : ''
+		}
+		return [imported.value, summary.value, notice.value].filter(Boolean).join('. ')
+	})
 
 	let activeLookup: AbortController | undefined
 	async function selectYear(selected: number) {
@@ -91,7 +125,7 @@
 		activeLookup?.abort()
 		year.value = selected
 		statusMessage.value = ''
-		partial.value = partialYears.has(selected)
+		partial.value = rss.value || partialYears.has(selected)
 		if (films.value[selected] || !diaryYears.has(selected)) {
 			return
 		}
@@ -133,6 +167,7 @@
 		activeLookup?.abort()
 		pendingFile.value = undefined
 		importError.value = ''
+		invalidUsername.value = false
 		user.username = usernameFromInput(username)
 		films.value = {}
 		partial.value = false
@@ -175,8 +210,10 @@
 			importNumber.value++
 			localDiary.value = true
 			showGraph(data)
-			// On phones the graph is above the picker, which may be far down the page.
-			if (window.matchMedia('(max-width: 799px), (max-width: 960px) and (max-height: 540px)').matches) {
+			// On phones the graph is above the picker.
+			if (small.value) {
+				await nextTick()
+				document.getElementById('results')?.focus({ preventScroll: true })
 				window.scrollTo(0, 0)
 			}
 		} catch (error) {
@@ -193,6 +230,7 @@
 	async function updateGraph(username: string) {
 		resetGraph(username)
 		if (!user.username) {
+			invalidUsername.value = !!username.trim()
 			statusMessage.value = username.trim() ? 'Enter a valid Letterboxd username or profile link.' : prompt
 			statusType.value = username.trim() ? 'error' : ''
 			return
@@ -209,6 +247,7 @@
 				return
 			}
 			if (!res.ok) {
+				invalidUsername.value = res.status === 400 || res.status === 404
 				throw new Error(json.error)
 			}
 			partial.value = !!json.partial
@@ -249,7 +288,7 @@
 		}
 	}
 
-	function openSaved() {
+	function openSaved(focusResults = false) {
 		if (!saved.value) {
 			return
 		}
@@ -258,6 +297,9 @@
 		localDiary.value = true
 		viewingSaved.value = true
 		showGraph(saved.value.data)
+		if (focusResults) {
+			nextTick(() => document.getElementById('results')?.focus())
+		}
 		refreshDiary(saved.value.username)
 	}
 
@@ -266,6 +308,8 @@
 			return
 		}
 		updateGraph('')
+		await nextTick()
+		document.getElementById('username')?.focus()
 	}
 
 	function onVisibilityChange() {
@@ -339,6 +383,21 @@
 		-moz-osx-font-smoothing: grayscale;
 	}
 
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+		margin: -1px;
+	}
+
+	:focus-visible {
+		outline: 3px solid #78d6ff;
+		outline-offset: 4px;
+	}
+
 	::selection
 	{
 		background: var(--accent-5);
@@ -374,14 +433,11 @@
 	@media (max-width: 799px), (max-width: 960px) and (max-height: 540px) {
 		:root { --space: clamp(16px, 5vw, 28px); color-scheme: dark; }
 		#app {
-			reading-flow: flex-visual;
 			min-height: 100svh;
 			padding-top: calc(var(--space) + env(safe-area-inset-top));
 			padding-bottom: env(safe-area-inset-bottom);
 			overflow-wrap: anywhere;
 		}
-		#app > .import { order: 1; }
-		#app > footer { order: 2; }
 		.notice { margin-bottom: 12px; line-height: 1.4; }
 		.restore { min-height: 44px; text-align: left; margin-bottom: 8px; }
 		html:has(dialog[open]) { overflow: hidden; }

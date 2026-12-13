@@ -13,10 +13,23 @@ importing your own diary.
 
 ![Screenshot of the Film Frequency website](screenshot.png)
 
+### Explore the graph with a keyboard
+
+Use the results heading to find the annual total. Tab to a month and press
+Enter. The dialog selects the first watched date, or the first day if there
+are no recorded watches. Use the arrow keys to change dates. In Orca, use
+Insert+A to switch to focus mode if the arrows are reading the page.
+For public profiles, Tab takes you to the selected date’s Letterboxd link.
+Escape returns to the month. “No data” means the diary is incomplete for
+that date. “0 films” means there are no watches in the loaded diary that day.
+
+See the [screen reader test report](docs/accessibility.md) for findings,
+test data and instructions for repeating the checks.
+
 ### Import your full diary
 
 1. Choose [Export from Letterboxd](https://letterboxd.com/data/export/) and sign in to Letterboxd if prompted. If the download doesn't start, use [Data settings](https://letterboxd.com/settings/data/).
-2. Drop the downloaded ZIP anywhere on Film Frequency or choose it from your device. On a phone, tap **Choose downloaded ZIP** and select it in Downloads. The graph opens automatically. No username or unzipping is required.
+2. Drop the downloaded ZIP anywhere on Film Frequency or select **Choose a file** and find it in Downloads. The graph opens automatically. No username or unzipping is required.
 
 Film Frequency reads only `diary.csv` from the export and counts each **Watched Date**,
 including rewatches. You can also choose `diary.csv` directly. The file stays in

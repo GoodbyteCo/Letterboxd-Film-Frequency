@@ -1,14 +1,13 @@
 <template>
 	<section class="import" :class="{ dragging, loaded: imported }" aria-label="Import your Letterboxd diary">
 		<div class="heading">
-			<strong v-if="imported" role="status">{{ imported }}</strong>
-			<strong v-else>Import your full diary</strong>
+			<h2>{{ imported || 'Import your full diary' }}</h2>
 			<span>Your file stays in this browser.</span>
 		</div>
 		<p v-if="!imported" class="phone intro">Download your export from Letterboxd, then select it here without unzipping.</p>
 		<div class="actions">
 			<div v-if="!imported" class="step">
-				<span class="number">1</span>
+				<span class="number" aria-hidden="true">1</span>
 				<div>
 					<a class="export" href="https://letterboxd.com/data/export/" target="_blank" rel="noopener noreferrer">
 						Export from Letterboxd
@@ -22,22 +21,24 @@
 				</div>
 			</div>
 			<label class="step drop">
-				<input type="file" accept=".zip,.csv,application/zip,application/x-zip-compressed,text/csv" @change="choose">
-				<span v-if="!imported" class="number">2</span>
+				<input type="file" accept=".zip,.csv,application/zip,application/x-zip-compressed,text/csv" @change="choose"
+					:aria-label="imported ? 'Choose another file, Letterboxd ZIP or diary.csv' : 'Choose a file, Letterboxd ZIP or diary.csv'"
+					:aria-invalid="!!error || undefined" :aria-describedby="error ? 'import-error' : undefined">
+				<span v-if="!imported" class="number" aria-hidden="true">2</span>
 				<span>
-					<strong v-if="busy" role="status">Reading diary…</strong>
+					<strong v-if="busy">Reading diary…</strong>
 					<strong v-else-if="dragging">Drop your file here</strong>
-					<strong v-else-if="imported"><span class="desktop">Choose another ZIP or diary.csv</span><span class="phone">Choose another file</span></strong>
+					<strong v-else-if="imported">Choose another file</strong>
 					<strong v-else>
 						<span class="desktop">Drop your ZIP here or <u>choose a file</u></span>
-						<span class="phone">Choose downloaded ZIP</span>
+						<span class="phone">Choose a file</span>
 					</strong>
 					<small v-if="!imported" class="desktop">No need to unzip. You can also use diary.csv.</small>
 				</span>
 			</label>
 			<button v-if="imported" type="button" @click="emit('clear')">{{ saved ? 'Forget saved diary' : 'Clear diary' }}</button>
 		</div>
-		<p v-if="error" role="alert">{{ error }}</p>
+		<p v-if="error" id="import-error" role="alert">{{ error }}</p>
 		<div v-if="!imported" class="phone guidance">
 			<p>{{ fileHint }} You can also choose diary.csv.</p>
 			<a href="https://letterboxd.com/settings/data/" target="_blank" rel="noopener noreferrer">No download? Open Data settings</a>
@@ -134,7 +135,7 @@
 		margin-bottom: 10px;
 	}
 
-	.heading strong { color: #e1e8ef; }
+	h2 { color: #e1e8ef; margin: 0; font-size: inherit; }
 	.heading span, small { display: block; font-size: 0.83rem; }
 	.step {
 		flex: 1;
@@ -158,6 +159,7 @@
 	.export { text-decoration: none; }
 	.export:hover { text-decoration: underline; }
 	.drop { cursor: pointer; border: 1px dashed #64798e; }
+	.drop:focus-within { outline: 3px solid #78d6ff; outline-offset: 3px; }
 	.drop:hover, .drop:focus-within, .dragging .drop {
 		border-color: var(--accent-5);
 		background-color: #1a322b;
@@ -182,7 +184,7 @@
 		.phone { display: block; }
 		.desktop, .heading span { display: none; }
 		.heading { margin-bottom: 6px; }
-		.heading strong { font-size: 1.06rem; }
+		h2 { font-size: 1.06rem; }
 		.intro { margin: 0 0 16px; line-height: 1.5; }
 		.actions { flex-direction: column; align-items: stretch; gap: 10px; }
 		.step {

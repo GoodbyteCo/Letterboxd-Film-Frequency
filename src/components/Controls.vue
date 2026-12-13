@@ -1,7 +1,7 @@
 <template>
-	<form @submit.prevent="input?.blur(); emit('lookup', name)">
+	<form @submit.prevent="emit('lookup', name)">
 		<fieldset :class="{ compact: local && !searchOpen }">
-			<legend>Graph settings</legend>
+			<legend class="sr-only">Graph settings</legend>
 
 			<div class="brand" :class="{ intro: !hasDiary }">
 				<h1>
@@ -27,6 +27,8 @@
 					id="username" ref="input" enterkeyhint="search" autocorrect="off"
 					name="u"
 					placeholder="holopollock"
+					:aria-invalid="invalid || undefined"
+					:aria-describedby="invalid ? 'lookup-error' : undefined"
 					autocapitalize="none"
 					spellcheck="false"
 					v-model.trim="name"
@@ -52,7 +54,7 @@
 	import { nextTick, ref, watch } from 'vue'
 	import { useUserStore } from '../store/user'
 
-	defineProps<{ year: number, lowestYear: number, local: boolean, hasDiary: boolean }>()
+	defineProps<{ year: number, lowestYear: number, local: boolean, hasDiary: boolean, invalid: boolean }>()
 	const emit = defineEmits<{
 		(event: 'update:year', value: number): void
 		(event: 'lookup', value: string): void
@@ -152,7 +154,7 @@
 	input::placeholder
 	{
 		color: var(--light);
-		opacity: 0.4;
+		opacity: 0.8;
 	}
 
 	select
@@ -173,15 +175,6 @@
 			0 10px 15px rgba(0, 0, 0, 0.66);
 		background-color: hsla(0, 0%, 100%, 0.06);
 		border-color: var(--accent-5);
-		outline: none;
-	}
-
-	legend
-	{
-		opacity: 0;
-		width: 0px;
-		height: 0px;
-		user-select: none;
 	}
 
 	.brand p, .search-toggle { display: none; }
@@ -232,7 +225,6 @@
 			background-size: 11px;
 			font-weight: 600;
 		}
-		input::placeholder { opacity: 0.65; }
 		button[type=submit] {
 			grid-column: 3;
 			grid-row: 2;

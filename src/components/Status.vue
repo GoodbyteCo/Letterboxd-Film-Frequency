@@ -1,13 +1,22 @@
 <template>
-	<div v-show="message.trim().length > 0" :class="{ prompt: !type }" aria-live="polite" role="alert">
-		<p :class="type">{{ message }}</p>
+	<p class="sr-only" role="status" aria-atomic="true">{{ spoken }}</p>
+	<div v-show="message.trim().length > 0" :class="{ prompt: !type }">
+		<p v-if="type === 'error'" id="lookup-error" role="alert" class="error">{{ message }}</p>
+		<p v-else :class="type">{{ message }}</p>
 	</div>
 </template>
 
 <script setup lang="ts">
-	// Cant move to own file see: https://github.com/vuejs/vue-next/issues/4294
-	type StatusProps = { type: string; message: string; }
-	const props = defineProps<StatusProps>()
+	import { ref, watch } from 'vue'
+
+	const props = defineProps<{ type: string, message: string, announcement: string }>()
+	const spoken = ref('')
+	// Orca can drop the final result if a fast import or key repeat queues two updates together.
+	watch(() => props.announcement, (message, previous, onCleanup) => {
+		spoken.value = ''
+		const timer = window.setTimeout(() => { spoken.value = message }, 250)
+		onCleanup(() => window.clearTimeout(timer))
+	}, { immediate: true })
 </script>
 
 <style scoped>
@@ -25,7 +34,7 @@
 		height: max(110px, calc(min(100vw, 1000px) * 0.15));
 	}
 
-	p
+	div p
 	{
 		margin: 0 auto;
 		width: fit-content;
@@ -54,6 +63,6 @@
 	@media (max-width: 799px), (max-width: 960px) and (max-height: 540px) {
 		.prompt { display: none; }
 		div { position: static; height: auto; margin-bottom: var(--space); }
-		p { max-width: none; line-height: 1.45; }
+		div p { max-width: none; line-height: 1.45; }
 	}
 </style>
