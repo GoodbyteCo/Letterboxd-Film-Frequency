@@ -69,7 +69,14 @@ for (const width of [1200, 390]) {
 			await picker.setInputFiles({ ...diary, buffer: Buffer.from('invalid') })
 			await expect(picker).toHaveAccessibleDescription(/No usable watch dates/)
 			await picker.setInputFiles(diary)
-			await expect(page.getByRole('status')).toContainText('3 watches imported. 2 films in 2024')
+			const heading = page.getByRole('heading', { name: '2 films in 2024' })
+			await expect(heading).toBeVisible()
+			if (width === 390) {
+				await expect(heading).toBeFocused()
+				await expect(page.getByRole('status')).toHaveText('3 watches imported')
+			} else {
+				await expect(page.getByRole('status')).toHaveText('3 watches imported. 2 films in 2024')
+			}
 			await expect(page.getByRole('alert')).toHaveCount(0)
 			await checkAccessibility(page)
 			await page.getByLabel('Year').selectOption('2023')
