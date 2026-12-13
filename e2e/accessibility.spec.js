@@ -4,6 +4,7 @@ const { AxeBuilder } = require('@axe-core/playwright')
 async function checkAccessibility(page) {
 	const { violations } = await new AxeBuilder({ page }).analyze()
 	expect(violations.map(v => [v.id, v.nodes.map(n => n.target)])).toEqual([])
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize().width)
 }
 
 const diary = {
@@ -31,6 +32,7 @@ for (const width of [1200, 390]) {
 			await username.fill('holopollock')
 			await username.press('Enter')
 			await expect(page.getByRole('status')).toContainText('1 film in 2024 (partial). Only recent watches')
+			await expect(page.getByRole('status')).toHaveCSS('width', '1px')
 			await expect(username).not.toHaveAttribute('aria-invalid')
 			await checkAccessibility(page)
 
