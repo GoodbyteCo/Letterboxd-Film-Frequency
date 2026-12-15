@@ -2,12 +2,12 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const handler = require('../api')
 
-async function request(user = 'sam', year) {
+async function request(user = 'sam', year, method = 'GET', headers = {}) {
 	const res = {
 		setHeader() {},
 		end(body) { this.body = JSON.parse(body) }
 	}
-	await handler({ url: '/api?user=' + user + (year ? '&year=' + year : '') }, res)
+	await handler({ method, headers, url: '/api?user=' + user + (year ? '&year=' + year : '') }, res)
 	return res
 }
 
@@ -157,4 +157,12 @@ test('sync rejects inconsistent requests, wrong profiles, ambiguous IDs and inva
 	while (pages.length) {
 		assert.equal((await request('sam&feed=1')).statusCode, 502)
 	}
+})
+
+test('rejects uploads and request bodies before looking up a diary', async t => {
+	const fetch = t.mock.method(global, 'fetch', async () => {})
+	assert.equal((await request('sam', null, 'POST', { 'content-type': 'multipart/form-data' })).statusCode, 405)
+	assert.equal((await request('sam', null, 'GET', { 'content-length': '5' })).statusCode, 400)
+	assert.equal((await request('sam', null, 'GET', { 'transfer-encoding': 'chunked' })).statusCode, 400)
+	assert.equal(fetch.mock.callCount(), 0)
 })

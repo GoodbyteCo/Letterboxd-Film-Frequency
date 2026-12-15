@@ -57,3 +57,47 @@ test('checks the uncompressed diary size before extracting the file', async () =
 	const zip = archive({ 'diary.csv': new Uint8Array(16 * 1024 * 1024 + 1) })
 	await assert.rejects(readExport(zip), /16 MB/)
 })
+
+test('rejects malformed text and ambiguous CSVs through both import paths', async () => {
+	for (const bytes of [
+		strToU8('Watched Date,Watched Date\n2024-02-29,2024-02-28'),
+		strToU8('Watched Date,Name\n2024-02-29,A\0B'),
+		strToU8('Watched Date\n2024-02-29\n2023-02-29'),
+		strToU8('Watched Date,Name\n2024-02-29,A,extra'),
+		strToU8('Watched Date,Name\n2024-02-29,' + 'a'.repeat(65536)),
+		Buffer.concat([Buffer.from('Watched Date,Name\n2024-02-29,'), Buffer.from([0xff])])
+	]) {
+		await assert.rejects(readExport(new File([bytes], 'diary.csv')), /No usable watch dates/)
+		await assert.rejects(readExport(archive({ 'diary.csv': bytes })), /No usable watch dates/)
+	}
+})
+
+test('keeps only dates and counts from untrusted CSV fields', () => {
+	const csv = 'Name,Watched Date,Tags\n"<script>alert(1)</script>",2024-02-29,=1+1'
+	assert.deepEqual(parseDiary(csv), { 2024: { '2/29': 1 } })
+})
+
+test('rejects unsafe archive paths and extra data after a ZIP', async () => {
+	for (const path of ['../diary.csv', 'C:/diary.csv', '/diary.csv']) {
+		await assert.rejects(readExport(archive({ 'diary.csv': diary, [path]: diary })), /open this ZIP/)
+	}
+	const file = new File([archive({ 'diary.csv': diary }), 'other data'], 'export.zip')
+	await assert.rejects(readExport(file), /open this ZIP/)
+})
+
+test('rejects a changed ZIP payload even when the CSV still parses', async () => {
+	const bytes = Buffer.from(zipSync({ 'diary.csv': diary }, { level: 0 }))
+	const offset = bytes.indexOf('2024-02-29')
+	assert.ok(offset > 0)
+	bytes[offset + 9] = '8'.charCodeAt(0)
+	await assert.rejects(readExport(new File([bytes], 'export.zip')), /open this ZIP/)
+})
+
+test('rejects a ZIP that understates the output size in both headers', async () => {
+	const bytes = Buffer.from(zipSync({ 'diary.csv': diary }))
+	const directory = bytes.indexOf(Buffer.from('PK\x01\x02'))
+	assert.ok(directory > 0)
+	bytes.writeUInt32LE(1, 22)
+	bytes.writeUInt32LE(1, directory + 24)
+	await assert.rejects(readExport(new File([bytes], 'export.zip')), /open this ZIP/)
+})
