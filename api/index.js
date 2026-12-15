@@ -187,6 +187,14 @@ module.exports = async function handler(req, res) {
 		res.statusCode = status
 		res.end(JSON.stringify(body))
 	}
+	// Diary imports stay in the browser. This endpoint only serves lookups.
+	if (req.method !== 'GET' && req.method !== 'HEAD') {
+		res.setHeader('Allow', 'GET, HEAD')
+		return send(405, { error: 'Only GET and HEAD are supported' })
+	}
+	if (req.headers['transfer-encoding'] || Number(req.headers['content-length'] ?? 0) !== 0) {
+		return send(400, { error: 'Request bodies are not supported' })
+	}
 	if (!user || !/^[\w-]+$/.test(user)) {
 		return send(400, { error: 'Invalid username' })
 	}

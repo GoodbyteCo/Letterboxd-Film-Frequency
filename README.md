@@ -35,6 +35,16 @@ Film Frequency reads only `diary.csv` from the export and counts each **Watched 
 including rewatches. You can also choose `diary.csv` directly. The file stays in
 your browser. By default, clearing the diary or reloading the page removes the imported graph.
 
+Before replacing a graph, the browser checks the ZIP structure and the diary’s
+CRC-32 checksum, then validates the UTF-8 CSV and every watch date. Only daily
+counts are kept from the CSV. If a check fails, your current graph stays in place.
+Download a fresh export if the file is damaged. Checksums detect corruption
+but cannot verify who created the file.
+
+ZIPs can contain up to 10,000 entries and must be 100 MiB or smaller. The diary
+itself can be up to 16 MiB, with at most 250,000 watches, 32 columns and a
+64 KiB record size limit. For larger archives, choose the original diary.csv directly.
+
 ### Optional automatic updates
 
 After importing a fresh export, confirm your username and choose **Save & auto-update**.

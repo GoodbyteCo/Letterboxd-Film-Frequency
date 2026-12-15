@@ -97,3 +97,25 @@ for (const width of [1200, 390]) {
 		})
 	})
 }
+
+test('a rejected replacement keeps the local graph and never calls the lookup API', async ({ page }) => {
+	const { zipSync } = require('fflate')
+	const requests = []
+	await page.route('**/api?*', route => {
+		requests.push(route.request().url())
+		return route.abort()
+	})
+	await page.goto('/')
+	const picker = page.locator('input[type=file]')
+	await picker.setInputFiles({
+		name: 'export.zip',
+		mimeType: 'application/zip',
+		buffer: Buffer.from(zipSync({ 'diary.csv': diary.buffer }))
+	})
+	const heading = page.getByRole('heading', { name: '2 films in 2024' })
+	await expect(heading).toBeVisible()
+	await picker.setInputFiles({ ...diary, buffer: Buffer.from('Watched Date\n2025-01-01\n2025-02-29') })
+	await expect(picker).toHaveAccessibleDescription(/No usable watch dates/)
+	await expect(heading).toBeVisible()
+	expect(requests).toEqual([])
+})
